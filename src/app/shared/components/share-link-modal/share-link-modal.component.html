@@ -1,0 +1,77 @@
+@if (album()) {
+  <div class="modal-backdrop" (click)="close()">
+    <div class="modal share-modal" (click)="$event.stopPropagation()">
+      <h3>🔗 Share Links — {{ album()!.name }}</h3>
+
+      <!-- Permanent link -->
+      <div class="share-section">
+        <div class="share-section-label">Permanent link (all photos with a non-hidden category)</div>
+        <div class="share-link-row">
+          <span class="share-link-url">{{ permanentLinkUrl() }}</span>
+          <button class="btn-copy" [class.copied]="copiedToken() === album()!.shareToken"
+            (click)="copyText(permanentLinkUrl(), album()!.shareToken)">
+            {{ copiedToken() === album()!.shareToken ? '✓ Copied' : 'Copy' }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Existing custom links -->
+      @if (shareLinks().length > 0) {
+        <div class="share-section">
+          <div class="share-section-label">Custom links</div>
+          @for (link of shareLinks(); track link.id) {
+            <div class="share-link-row">
+              <div class="share-link-meta">
+                <span class="share-link-label">{{ linkDescription(link) }}</span>
+                @if (linkCategories(link).length > 0) {
+                  <div class="share-link-cats">
+                    @for (cat of linkCategories(link); track cat.id) {
+                      <span class="share-cat-chip">{{ cat.emoji }} {{ cat.label }}</span>
+                    }
+                  </div>
+                }
+              </div>
+              <div class="share-link-actions">
+                <button class="btn-copy" [class.copied]="copiedToken() === link.token"
+                  (click)="copyText(shareLinkUrl(link.token!), link.token!)">
+                  {{ copiedToken() === link.token ? '✓ Copied' : 'Copy' }}
+                </button>
+                <button class="btn-del-link" (click)="confirmDeleteShareLink(link, $event)">🗑️</button>
+              </div>
+            </div>
+          }
+        </div>
+      }
+
+      <!-- Create new link -->
+      <div class="share-section">
+        <div class="share-section-label">Create new link</div>
+        <div class="share-mode-radios">
+          <label><input type="radio" [(ngModel)]="shareMode" value="all" /> All guest photos</label>
+          @if (shareableCategories.length > 0) {
+            <label><input type="radio" [(ngModel)]="shareMode" value="categories" /> By category</label>
+          }
+        </div>
+        @if (shareMode === 'categories') {
+          <div class="share-cat-checks">
+            @for (cat of shareableCategories; track cat.id) {
+              <label class="share-cat-option">
+                <input type="checkbox" [checked]="shareLinkCategoryIds.has(cat.id)" (change)="toggleShareCategory(cat.id)" />
+                {{ cat.emoji }} {{ cat.label }}
+              </label>
+            }
+          </div>
+        }
+        <input class="share-label-input" [(ngModel)]="shareLinkLabel" placeholder="Optional label (e.g. Family branch)" />
+        <button class="btn-primary share-create-btn" (click)="createAndCopyShareLink()"
+          [disabled]="shareMode === 'categories' && shareLinkCategoryIds.size === 0">
+          Create &amp; Copy Link
+        </button>
+      </div>
+
+      <div class="modal-actions">
+        <button type="button" class="btn-modal-cancel" (click)="close()">Close</button>
+      </div>
+    </div>
+  </div>
+}

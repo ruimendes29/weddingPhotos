@@ -1,0 +1,62 @@
+<div class="auth-page">
+  <div class="auth-card">
+    <div class="brand">
+      <span class="brand-icon">📸</span>
+      <h1>PhotoSwipe</h1>
+      <p>Your private photo sharing space</p>
+    </div>
+
+    <div class="tabs">
+      <button [class.active]="mode() === 'login'" (click)="mode.set('login')">Sign In</button>
+      <button [class.active]="mode() === 'register'" (click)="mode.set('register')">Create Account</button>
+    </div>
+
+    <form (ngSubmit)="submit()" #f="ngForm">
+      <div class="field">
+        <label>Email</label>
+        <input type="email" [(ngModel)]="email" name="email" required placeholder="you@example.com" autocomplete="email" />
+      </div>
+      <div class="field">
+        <label>Password</label>
+        <div class="password-wrap">
+          <input
+            [type]="showPassword() ? 'text' : 'password'"
+            [(ngModel)]="password"
+            name="password"
+            required
+            placeholder="••••••••"
+            [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
+          />
+          <button
+            type="button"
+            class="toggle-password"
+            (click)="togglePassword()"
+            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-pressed]="showPassword()"
+          >
+            {{ showPassword() ? '🙈' : '👁️' }}
+          </button>
+        </div>
+      </div>
+
+      @if (mode() === 'login') {
+        <div class="forgot-row">
+          <button type="button" class="link-btn" (click)="forgotPassword()" [disabled]="loading()">
+            Forgot password?
+          </button>
+        </div>
+      }
+
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      }
+      @if (info()) {
+        <p class="info">{{ info() }}</p>
+      }
+
+      <button type="submit" class="btn-primary" [disabled]="loading()">
+        {{ loading() ? 'Please wait…' : (mode() === 'login' ? 'Sign In' : 'Create Account') }}
+      </button>
+    </form>
+  </div>
+</div>

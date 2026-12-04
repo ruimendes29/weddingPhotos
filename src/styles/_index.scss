@@ -1,0 +1,21 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// PhotoSwipe — Style Token Index
+//
+// NOTE: Angular resolves @use '../../../styles' to src/styles.scss (the global
+// stylesheet), NOT this file. Import tokens explicitly in component stylesheets:
+//
+//   @use '../../../styles/palette'   as *;   // colours, radii, shadows, layout
+//   @use '../../../styles/variables' as *;   // spacing, sizing, transition tokens
+//
+// For shared CSS rule partials, import each one you need separately (only
+// imported partials add CSS to the component bundle):
+//
+//   @use '../../../styles/buttons';
+//   @use '../../../styles/forms';
+//   @use '../../../styles/modals';
+//   @use '../../../styles/lightbox';
+//   @use '../../../styles/topbar';
+//   @use '../../../styles/spinner';
+// ─────────────────────────────────────────────────────────────────────────────
+@forward 'palette';
+@forward 'variables';

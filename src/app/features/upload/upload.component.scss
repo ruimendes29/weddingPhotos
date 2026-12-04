@@ -1,0 +1,91 @@
+@use '../../../styles/palette' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/buttons';
+@use '../../../styles/topbar';
+
+// ── Page & topbar theme ────────────────────────────────────────────────────
+.page   { background: $surface-page-light; }
+.topbar { background: $surface-card; padding: 0 1.5rem; height: $topbar-height-lg; }
+.back-btn { color: $brand-start; }
+h2 { margin: 0; font-size: 1.2rem; }
+
+// Slightly more top margin than default .container
+.container { max-width: 900px; margin: 2rem auto; }
+
+// ── Drop zone ──────────────────────────────────────────────────────────────
+.drop-zone {
+  border: 2.5px dashed #c4c9f0; border-radius: $radius-xl; padding: 3rem;
+  text-align: center; cursor: pointer; transition: all 0.2s; background: $surface-input;
+}
+.drop-zone:hover, .drop-zone.over { border-color: $brand-start; background: #eef0fd; }
+.drop-icon { font-size: 3rem; }
+.drop-zone p { margin: 0.5rem 0; color: $text-secondary; }
+.hint { font-size: 0.8rem; color: $text-placeholder; }
+
+// ── Upload actions ─────────────────────────────────────────────────────────
+.upload-actions { display: flex; gap: 1rem; align-items: center; margin: 1.5rem 0; }
+
+// ── Photo grid ─────────────────────────────────────────────────────────────
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
+.photo-item { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 1; }
+.photo-item img { width: 100%; height: 100%; object-fit: cover; }
+
+.remove-btn {
+  position: absolute; top: 6px; right: 6px;
+  background: $overlay-medium; border: none; color: $text-inverse;
+  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
+  font-size: 0.8rem; display: flex; align-items: center; justify-content: center;
+  opacity: 0; transition: opacity 0.2s;
+}
+.photo-item:hover .remove-btn { opacity: 1; }
+
+.overlay {
+  position: absolute; inset: 0; display: flex; flex-direction: column;
+  align-items: center; justify-content: center; background: $overlay-subtle;
+}
+.photo-item.pending .overlay { background: transparent; }
+.progress-bar { width: 80%; height: 6px; background: rgba(255, 255, 255, 0.4); border-radius: 3px; margin-bottom: 6px; }
+.fill         { height: 100%; background: $text-inverse; border-radius: 3px; transition: width 0.2s; }
+
+.badge       { padding: 0.3rem 0.7rem; border-radius: $radius-pill; font-size: 0.8rem; font-weight: 700; }
+.badge.done  { background: $success-bar-border; color: $text-inverse; }
+.badge.error { background: $danger-text; color: $text-inverse; }
+
+.retry-btn {
+  margin-top: 0.4rem; padding: 0.3rem 0.75rem;
+  background: $danger-text; border: 1.5px solid rgba(255,255,255,0.5); border-radius: $radius-pill;
+  color: $text-inverse; font-size: 0.75rem; font-weight: 700; cursor: pointer;
+  transition: background 0.15s;
+  &:hover { background: darken(#e53935, 10%); }
+}
+
+span { color: $text-inverse; font-size: 0.85rem; font-weight: 600; }
+
+// ── Success bar ────────────────────────────────────────────────────────────
+.success-bar {
+  display: flex; align-items: center; justify-content: space-between;
+  background: $success-bar-bg; border: 1.5px solid $success-bar-border; border-radius: 10px;
+  padding: 1rem 1.5rem; margin-top: 1.5rem; color: $success-bar-text; font-weight: 600;
+}
+
+// Green accent button (success state — overrides shared brand-coloured .btn-sm.accent)
+.btn-sm         { padding: 0.4rem 0.9rem; border: none; }
+.btn-sm.accent  { background: $success-bar-border; color: $text-inverse; font-weight: 600; }
+
+@media (max-width: 600px) {
+  .drop-zone { padding: 2rem 1rem; }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+  .upload-actions { flex-wrap: wrap; }
+  .container { margin: 1rem auto; }
+}
+
+.dup-notice {
+  display: flex; align-items: center; gap: 0.75rem;
+  margin-top: 1rem; padding: 0.75rem 1rem;
+  background: $surface-input; border: 1px solid $border-light; border-radius: $radius-md;
+  font-size: 0.9rem; color: $text-secondary;
+}
+.dup-dismiss {
+  margin-left: auto; background: none; border: none; cursor: pointer;
+  color: $text-muted; font-size: 1rem;
+}

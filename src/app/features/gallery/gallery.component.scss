@@ -1,0 +1,195 @@
+@use '../../../styles/palette' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/lightbox';
+@use '../../../styles/spinner';
+
+.page { min-height: 100vh; background: $surface-gallery; color: $text-inverse; }
+.center-state {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  min-height: 100vh; gap: 1rem; text-align: center; color: $muted-text-dark;
+}
+.center-state h2 { color: $text-inverse; font-size: 1.5rem; margin: 0; }
+.center-state.muted { padding-top: 20vh; justify-content: flex-start; }
+// Gallery spinner uses dark-bg track colour
+.spinner { border-color: rgba(255, 255, 255, 0.1); border-top-color: $spinner-color; }
+
+/* ── Header ─────────────────────────────────────────────────────────────── */
+.gallery-header {
+  background: $brand-gradient;
+  padding: 3rem 2rem 1.5rem;
+}
+.header-inner {
+  max-width: $page-max-width; margin: 0 auto;
+}
+.header-row {
+  display: flex; align-items: center; gap: 1.5rem; margin-top: 0.75rem;
+}
+.header-content { flex: 1; }
+.gallery-header h1 { margin: 0; font-size: 2rem; }
+.gallery-header p { margin: 0.5rem 0 0; opacity: 0.8; }
+
+.lang-switcher {
+  display: flex;
+  gap: 0.4rem;
+  justify-content: end;
+}
+.lang-btn {
+  background: rgba(255,255,255,0.15); border: 2px solid transparent;
+  border-radius: 8px; padding: 4px 8px; font-size: 1.4rem; cursor: pointer;
+  line-height: 1; transition: background 0.15s, border-color 0.15s, transform 0.12s;
+  &:hover { background: rgba(255,255,255,0.25); transform: scale(1.1); }
+  &--active {
+    border-color: rgba(255,255,255,0.7);
+    background: rgba(255,255,255,0.25);
+  }
+}
+
+.dl-btn-group {
+  display: flex; align-items: stretch; flex-shrink: 0;
+}
+.btn-dl {
+  border: none; font-weight: 700; font-size: 0.9rem; cursor: pointer;
+  padding: 0.5rem 1.1rem; transition: opacity 0.2s, background 0.2s;
+  &:disabled { opacity: 0.5; cursor: default; }
+  &--all {
+    background: $text-inverse; color: $brand-end;
+    border-radius: $radius-md 0 0 $radius-md;
+    flex: 1;
+    &:not(:last-child) { border-right: 1px solid rgba(0,0,0,0.15); }
+    &:last-child { border-radius: $radius-md; }
+    &:not(:disabled):hover { opacity: 0.85; }
+  }
+  &--favs {
+    background: $fav-bg; color: $fav-color; border: 1px solid $fav-border;
+    border-left: none; border-radius: 0 $radius-md $radius-md 0;
+    white-space: nowrap;
+    &:not(:disabled):hover { background: rgba(255,100,130,0.25); }
+  }
+}
+
+/* ── Filter bar ──────────────────────────────────────────────────────────── */
+.filter-bar {
+  background: rgba(0, 0, 0, 0.25);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.07);
+  padding: 0.65rem 1rem;
+}
+.filter-bar-inner {
+  max-width: $page-max-width; margin: 0 auto;
+  display: flex; gap: 0.5rem; flex-wrap: wrap;
+}
+.filter-btn {
+  background: rgba(255, 255, 255, 0.06); border: 1px solid rgba(255, 255, 255, 0.12);
+  color: $muted-text-dark; border-radius: $radius-pill; padding: 0.35rem 1rem;
+  font-size: 0.85rem; font-weight: 500; cursor: pointer;
+  transition: background 0.15s, color 0.15s, border-color 0.15s;
+  &:hover { background: rgba(255, 255, 255, 0.12); color: $text-inverse; }
+  &--active {
+    background: rgba(255, 255, 255, 0.18); border-color: rgba(255, 255, 255, 0.35);
+    color: $text-inverse; font-weight: 600;
+  }
+  &--favs#{&}--active {
+    background: $fav-bg; border-color: $fav-border; color: $fav-color;
+  }
+}
+
+/* ── Gallery grid ────────────────────────────────────────────────────────── */
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 4px; padding: 4px;
+  max-width: $page-max-width; margin: 0 auto;
+}
+.photo-tile {
+  aspect-ratio: 1; overflow: hidden; cursor: pointer; position: relative;
+}
+.photo-tile img {
+  width: 100%; height: 100%; object-fit: cover;
+  transition: transform 0.3s ease;
+}
+.photo-tile:hover img { transform: scale(1.05); }
+
+/* ── Favourite button ────────────────────────────────────────────────────── */
+.fav-btn {
+  position: absolute; top: 8px; right: 8px;
+  background: $overlay-medium; border: none; border-radius: 50%;
+  width: 36px; height: 36px; font-size: 1rem;
+  display: flex; align-items: center; justify-content: center;
+  cursor: pointer; opacity: 0.45; transition: opacity 0.2s, transform 0.15s;
+  line-height: 1; padding: 0;
+  &--active { opacity: 1; }
+  &--lg { width: 44px; height: 44px; font-size: 1.25rem; position: static; opacity: 1; }
+  &:hover { opacity: 1; transform: scale(1.15); }
+}
+
+/* ── Lightbox toolbar (gallery-specific, left-side overlay buttons) ───────── */
+.lb-toolbar {
+  position: absolute; top: 1.5rem; left: 1.5rem;
+  display: flex; gap: 0.5rem;
+}
+.lb-dl-btn {
+  background: rgba(255, 255, 255, 0.1); border: none; color: $text-inverse; font-size: 1.1rem;
+  width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  display: flex; align-items: center; justify-content: center;
+  &:hover { background: rgba(255, 255, 255, 0.2); }
+}
+
+/* ── Download modal ──────────────────────────────────────────────────────── */
+.modal-backdrop {
+  position: fixed; inset: 0; background: $overlay-modal; z-index: 2000;
+  display: flex; align-items: center; justify-content: center; padding: 1rem;
+}
+.download-modal {
+  background: $surface-page-dark; border: 1px solid $border-card;
+  border-radius: $radius-xl; padding: 2rem; max-width: 380px; width: 100%;
+  text-align: center; box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  h3 { margin: 0 0 1rem; font-size: 1.25rem; }
+}
+.modal-preview {
+  width: 100%; max-height: 200px; object-fit: contain; border-radius: $radius-md;
+  background: #000; margin-bottom: 1.5rem;
+}
+.modal-actions {
+  display: flex; flex-direction: column; gap: 0.75rem;
+}
+.btn-primary {
+  background: $brand-gradient;
+  border: none; color: $text-on-brand; border-radius: 10px; padding: 0.75rem 1rem;
+  font-size: 1rem; font-weight: 600; cursor: pointer;
+  &:hover { opacity: 0.9; }
+}
+.btn-favs {
+  background: $fav-bg; border: 1px solid $fav-border;
+  color: $fav-color; border-radius: 10px; padding: 0.75rem 1rem;
+  font-size: 1rem; font-weight: 600; cursor: pointer;
+  &:hover { background: rgba(255,100,130,0.25); }
+}
+.btn-cancel {
+  background: transparent; border: 1px solid rgba(255,255,255,0.15);
+  color: $muted-text-dark; border-radius: 10px; padding: 0.6rem 1rem;
+  font-size: 0.9rem; cursor: pointer;
+  &:hover { background: rgba(255,255,255,0.05); color: $text-inverse; }
+}
+.btn-keep {
+  background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.2);
+  color: $text-inverse; border-radius: 10px; padding: 0.75rem 1rem;
+  font-size: 0.95rem; font-weight: 500; cursor: pointer;
+  &:hover { background: rgba(255,255,255,0.12); }
+}
+.modal-hint {
+  margin: 1rem 0 0; font-size: 0.78rem; color: $muted-border;
+  kbd {
+    background: rgba(255,255,255,0.1); border: 1px solid rgba(255,255,255,0.2);
+    border-radius: 4px; padding: 0 4px; font-size: 0.75rem;
+  }
+}
+
+@media (max-width: 600px) {
+  .gallery-header { padding: 1.5rem 1rem 1rem; }
+  .gallery-header h1 { font-size: 1.4rem; }
+  .header-row { flex-direction: column; align-items: flex-start; gap: 0.75rem; }
+  .dl-btn-group { width: 100%; }
+  .gallery-grid { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 3px; padding: 3px; }
+  .lb-prev, .lb-next { width: 40px; height: 40px; font-size: 1.6rem; }
+  .download-modal { padding: 1.25rem 1rem; }
+  .modal-hint { display: none; }
+}

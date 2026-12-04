@@ -1,0 +1,145 @@
+<div class="page">
+  <header class="topbar">
+    <button class="back-btn" (click)="back()">← Back</button>
+    <h2>People</h2>
+    <div class="header-status">
+      @if (modelsLoading()) {
+        <span class="model-status loading">⏳ Loading models…</span>
+      } @else if (modelsReady()) {
+        <span class="model-status ready">✓ Face recognition ready</span>
+      }
+    </div>
+  </header>
+
+  <main class="container">
+
+    <!-- Add person -->
+    <section class="add-person-card">
+      <h3>Add a Person</h3>
+      <p class="hint">Give each person a name, then add 2–5 of their clear face photos as references.</p>
+      <form class="add-form" (ngSubmit)="addPerson()">
+        <input
+          class="name-input"
+          type="text"
+          placeholder="Person's name…"
+          [(ngModel)]="newPersonName"
+          name="personName"
+          maxlength="60"
+          [disabled]="addingPerson()"
+        />
+        <button class="btn-primary" type="submit" [disabled]="!newPersonName.trim() || addingPerson()">
+          {{ addingPerson() ? 'Adding…' : 'Add Person' }}
+        </button>
+      </form>
+    </section>
+
+    <!-- Upload error -->
+    @if (uploadError()) {
+      <div class="alert-warning">⚠️ {{ uploadError() }}</div>
+    }
+
+    <!-- Processing progress -->
+    @if (processing()) {
+      <div class="progress-card">
+        <div class="progress-label">
+          Processing photos… {{ processDone() }} / {{ processTotal() }}
+          @if (processErrors() > 0) { <span class="err-count">({{ processErrors() }} errors)</span> }
+        </div>
+        <div class="progress-bar">
+          <div
+            class="progress-fill"
+            [style.width.%]="processTotal() > 0 ? (processDone() / processTotal()) * 100 : 0"
+          ></div>
+        </div>
+      </div>
+    }
+
+    <!-- Persons list -->
+    @if (loading()) {
+      <div class="state"><div class="spinner"></div><p>Loading…</p></div>
+    } @else if (persons().length === 0) {
+      <div class="state">
+        <p class="empty-emoji">👤</p>
+        <p>No people added yet.</p>
+        <p class="hint">Add someone above and upload a few reference photos of their face.</p>
+      </div>
+    } @else {
+      <div class="persons-grid">
+        @for (person of persons(); track person.id) {
+          <div class="person-card">
+            <div class="person-header">
+              <span class="person-name">{{ person.name }}</span>
+              <button class="delete-btn" (click)="deletePerson(person)" title="Remove person">✕</button>
+            </div>
+
+            <div class="ref-count">
+              {{ person.descriptors.length }} reference
+              {{ person.descriptors.length === 1 ? 'photo' : 'photos' }}
+            </div>
+
+            <!-- Face thumbnails from tagged album photos -->
+            @if (personPhotos(person.id!).length > 0) {
+              <div class="person-thumbs">
+                @for (photo of personPhotos(person.id!); track photo.id) {
+                  <img
+                    class="person-thumb"
+                    [src]="thumbnailUrl(photo.url)"
+                    [alt]="person.name"
+                    loading="lazy"
+                  />
+                }
+              </div>
+            } @else if (person.descriptors.length > 0) {
+              <p class="no-photos-hint">No tagged photos yet — tag this person while swiping to see their face here.</p>
+            }
+
+            <div class="person-actions">
+              <input
+                [id]="'ref-input-' + person.id"
+                type="file"
+                accept="image/*"
+                multiple
+                hidden
+                (change)="onReferenceFiles($event, person)"
+                [disabled]="uploadingFor() === person.id"
+              />
+              <button
+                class="btn-sm"
+                (click)="triggerReferenceUpload(person.id!)"
+                [disabled]="uploadingFor() === person.id || !modelsReady()"
+              >
+                {{ uploadingFor() === person.id ? 'Processing…' : '+ Reference photos' }}
+              </button>
+            </div>
+          </div>
+        }
+      </div>
+
+      <!-- Batch process -->
+      <div class="batch-section">
+        <h3>Process Album Photos</h3>
+        <p class="hint">
+          Tag faces in all album photos against the people listed above.
+          Unprocessed photos will be scanned automatically.
+        </p>
+        <div class="batch-actions">
+          <button
+            class="btn-primary"
+            (click)="processAllPhotos()"
+            [disabled]="processing() || !modelsReady()"
+          >
+            Scan unprocessed photos
+          </button>
+          <button
+            class="btn-ghost"
+            (click)="reprocessAllPhotos()"
+            [disabled]="processing() || !modelsReady()"
+          >
+            Re-scan all photos
+          </button>
+        </div>
+      </div>
+    }
+
+  </main>
+</div>

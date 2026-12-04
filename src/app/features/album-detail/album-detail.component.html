@@ -1,0 +1,289 @@
+<div class="page">
+  <header class="topbar">
+    <button class="back-btn" (click)="back()">← Back</button>
+    <h2>{{ album()?.name ?? 'Album' }}</h2>
+    <div class="header-actions">
+      <button class="btn-sm" (click)="goUpload()">Upload</button>
+      <button class="btn-sm accent" (click)="goSwipe()">Swipe</button>
+      <button class="btn-sm" (click)="goPeople()">👤 People</button>
+      <button class="btn-sm ghost" (click)="openShareModal()">Share Link</button>
+      <button
+        class="btn-sm danger"
+        (click)="clearAllFaces()"
+        [disabled]="clearingFaces()"
+        title="Remove all face tags from every photo in this album"
+      >
+        {{ clearingFaces() ? 'Clearing…' : '🚫 Clear faces' }}
+      </button>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Filter tabs -->
+    <div class="filter-tabs">
+      <button [class.active]="filter() === 'all'" (click)="setFilter('all')">
+        All <span class="count">{{ photos().length }}</span>
+      </button>
+      <button [class.active]="filter() === 'categorized'" (click)="setFilter('categorized')">
+        🏷️ Categorized <span class="count">{{ categorizedCount() }}</span>
+      </button>
+      <button [class.active]="filter() === 'uncategorized'" (click)="setFilter('uncategorized')">
+        ⚪ No category <span class="count">{{ photos().length - categorizedCount() }}</span>
+      </button>
+      <div class="filter-tabs-spacer"></div>
+      @if (photos().length - categorizedCount() > 0) {
+        <button (click)="goSwipeUncategorized()" title="Swipe only through photos without a category">
+          ▶ Swipe uncategorized
+        </button>
+      }
+      <button [class.active]="selectMode()" (click)="toggleSelectMode()">
+        {{ selectMode() ? '✕ Stop selecting' : '☑️ Select' }}
+      </button>
+    </div>
+
+    <!-- Bulk action bar -->
+    @if (selectMode()) {
+      <div class="bulk-bar">
+        <button class="bulk-done" (click)="toggleSelectMode()" title="Stop selecting">
+          ✕ Stop selecting
+        </button>
+        <span class="bulk-count">{{ selected().size }} selected</span>
+        <button class="bulk-link" (click)="selectAllFiltered()">Select all ({{ filtered().length }})</button>
+        @if (selected().size > 0) {
+          <button class="bulk-link" (click)="clearSelection()">Clear</button>
+        }
+        <div class="bulk-cats">
+          @for (cat of albumCategories; track cat.id) {
+            <button
+              class="bulk-cat"
+              [class.bulk-cat--on]="selectionHasCategory(cat.id)"
+              [disabled]="selected().size === 0 || savingBulk()"
+              (click)="applyCategoryToSelection(cat.id)"
+              [title]="
+                selectionHasCategory(cat.id)
+                  ? 'Remove ' + cat.label + ' from selected photos'
+                  : 'Add ' + cat.label + ' to selected photos'
+              "
+            >
+              {{ cat.emoji }} {{ cat.label }}
+            </button>
+          }
+          <button
+            class="bulk-cat bulk-cat--clear"
+            [disabled]="selected().size === 0 || savingBulk()"
+            (click)="clearCategoriesOfSelection()"
+            title="Remove all categories from selected photos"
+          >
+            ✕ No category
+          </button>
+        </div>
+        @if (savingBulk()) {
+          <span class="bulk-saving">Saving…</span>
+        }
+        <span class="bulk-hint">
+          Drag across photos to select or unselect · Shift-click for a range · Phone: long-press, then drag
+        </span>
+      </div>
+    }
+
+    <!-- Category filter row -->
+    @if (albumCategories.length > 0) {
+      <div class="cat-filter-row">
+        <button
+          class="cat-mode-btn"
+          [class.cat-mode-btn--exclude]="categoryFilterMode() === 'exclude'"
+          (click)="toggleCategoryFilterMode()"
+          [title]="
+            categoryFilterMode() === 'include'
+              ? 'Showing photos WITH selected categories — click to switch to Excluding'
+              : 'Showing photos WITHOUT selected categories — click to switch to Including'
+          "
+        >
+          {{ categoryFilterMode() === 'include' ? 'Including' : 'Excluding' }}
+        </button>
+
+        @if (categoryFilter().size > 0) {
+          <span class="cat-connector">photos matching</span>
+          <div class="cat-op-seg">
+            <button
+              class="cat-op-btn"
+              [class.active]="categoryFilterOperator() === 'any'"
+              (click)="categoryFilterOperator.set('any')"
+              title="Show photos that match at least one selected category"
+            >
+              ANY
+            </button>
+            <button
+              class="cat-op-btn"
+              [class.active]="categoryFilterOperator() === 'all'"
+              (click)="categoryFilterOperator.set('all')"
+              title="Show photos that match every selected category"
+            >
+              ALL
+            </button>
+          </div>
+          <span class="cat-connector">of</span>
+        }
+
+        <div class="cat-dropdown" [class.cat-dropdown--open]="categoryDropdownOpen()">
+          <button class="cat-dropdown-trigger" (click)="toggleCategoryDropdown()">
+            🏷️ Categories
+            @if (categoryFilter().size > 0) {
+              <span class="cat-active-badge">{{ categoryFilter().size }}</span>
+            }
+            <span class="cat-caret">▾</span>
+          </button>
+
+          @if (categoryDropdownOpen()) {
+            <div class="cat-dropdown-overlay" (click)="toggleCategoryDropdown()"></div>
+            <div class="cat-dropdown-panel">
+              @for (cat of albumCategories; track cat.id) {
+                <label class="cat-check-option">
+                  <input
+                    type="checkbox"
+                    [checked]="categoryFilter().has(cat.id)"
+                    (change)="toggleCategoryFilter(cat.id)"
+                  />
+                  <span>{{ cat.emoji }} {{ cat.label }}</span>
+                  <kbd class="cat-key-hint">{{ cat.slot }}</kbd>
+                </label>
+              }
+              @if (categoryFilter().size > 0) {
+                <button class="cat-clear-btn" (click)="clearCategoryFilter()">Clear filter</button>
+              }
+            </div>
+          }
+        </div>
+      </div>
+    }
+
+    <!-- Person filter row -->
+    @if (persons().length > 0) {
+      <div class="cat-filter-row person-filter-row">
+        <div class="cat-dropdown" [class.cat-dropdown--open]="personDropdownOpen()">
+          <button class="cat-dropdown-trigger" (click)="togglePersonDropdown()">
+            👤 People
+            @if (personFilter().size > 0) {
+              <span class="cat-active-badge">{{ personFilter().size }}</span>
+            }
+            <span class="cat-caret">▾</span>
+          </button>
+
+          @if (personDropdownOpen()) {
+            <div class="cat-dropdown-overlay" (click)="togglePersonDropdown()"></div>
+            <div class="cat-dropdown-panel">
+              @for (person of persons(); track person.id) {
+                <label class="cat-check-option">
+                  <input
+                    type="checkbox"
+                    [checked]="personFilter().has(person.id!)"
+                    (change)="togglePersonFilter(person.id!)"
+                  />
+                  <span>{{ person.name }}</span>
+                </label>
+              }
+              @if (personFilter().size > 0) {
+                <button class="cat-clear-btn" (click)="clearPersonFilter()">Clear filter</button>
+              }
+            </div>
+          }
+        </div>
+
+        @if (personFilter().size > 0) {
+          <span class="cat-connector">— showing photos with selected people</span>
+        }
+      </div>
+    }
+
+    @if (loading()) {
+      <div class="state">
+        <div class="spinner"></div>
+        <p>Loading photos…</p>
+      </div>
+    } @else if (filtered().length === 0) {
+      <div class="state">
+        @if (photos().length === 0) {
+          <p class="empty-emoji">🦗</p>
+          <p>Crickets… no photos here yet.</p>
+          <p class="hint">Upload some photos and swipe to classify them!</p>
+          <button class="btn-primary" (click)="goUpload()">Upload Photos</button>
+        } @else {
+          <p class="empty-emoji">🕵️</p>
+          <p>No photos found.</p>
+        }
+      </div>
+    } @else {
+      <div class="photo-grid" [class.photo-grid--dragging]="dragging()">
+        @for (photo of visible(); track photo.id) {
+          <div
+            class="photo-tile"
+            [attr.data-photo-id]="photo.id"
+            [class.photo-tile--selectable]="selectMode()"
+            [class.photo-tile--selected]="selected().has(photo.id!)"
+            (click)="onTileClick(photo, $event)"
+            (mousedown)="onTileMouseDown(photo, $event)"
+            (touchstart)="onTileTouchStart(photo, $event)"
+            (contextmenu)="onTileContextMenu($event)"
+          >
+            <img
+              [src]="photo.url | cloudinary: 'thumb'"
+              [alt]="photo.name"
+              loading="lazy"
+              decoding="async"
+              draggable="false"
+            />
+            @if (selectMode()) {
+              <div class="tile-check">{{ selected().has(photo.id!) ? '✓' : '' }}</div>
+            }
+            @if (photoCategories(photo).length > 0) {
+              <div class="tile-badge">
+                @for (cat of photoCategories(photo); track cat.id) {
+                  <span [title]="cat.label">{{ cat.emoji }}</span>
+                }
+              </div>
+            }
+            @if (photo.faces && photo.faces.length > 0) {
+              <div class="tile-faces">
+                @for (face of photo.faces; track face.personId) {
+                  <span class="tile-face-chip">{{ face.personName }}</span>
+                }
+              </div>
+            }
+          </div>
+        }
+      </div>
+      @if (visible().length < filtered().length) {
+        <div #sentinel class="grid-sentinel"></div>
+      }
+    }
+  </main>
+
+  <!-- Lightbox -->
+  @if (lightboxPhoto()) {
+    <div class="lightbox" (click)="closeLightbox()">
+      <button class="lb-close" (click)="closeLightbox()">✕</button>
+      <app-lightbox-image
+        [src]="lightboxPhoto()!.url | cloudinary: 'large'"
+        [alt]="lightboxPhoto()!.name"
+      />
+      <div class="lb-meta" (click)="$event.stopPropagation()">
+        @for (cat of lightboxPhotoCategories(); track cat.id) {
+          <span class="lb-cat-chip">{{ cat.emoji }} {{ cat.label }}</span>
+        } @empty {
+          <span class="lb-badge">⚪ No category</span>
+        }
+        <button class="btn-sm accent lb-swipe-btn" (click)="goSwipeFromPhoto(lightboxPhoto()!)">
+          ▶ Swipe from here
+        </button>
+      </div>
+      <div class="lb-nav">
+        <button (click)="prevPhoto($event)">‹</button>
+        <span>{{ lightboxIndex() + 1 }} / {{ filtered().length }}</span>
+        <button (click)="nextPhoto($event)">›</button>
+      </div>
+    </div>
+  }
+
+  <!-- Share Link Modal -->
+  <app-share-link-modal [album]="shareLinkModalAlbum()" (closed)="closeShareModal()" />
+</div>

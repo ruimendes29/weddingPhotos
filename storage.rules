@@ -1,0 +1,11 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Photos: authenticated owner can upload/delete their own files
+    match /photos/{userId}/{albumId}/{fileName} {
+      allow read: if true;   // URLs are signed, public readable
+      allow write: if request.auth != null && request.auth.uid == userId;
+      allow delete: if request.auth != null && request.auth.uid == userId;
+    }
+  }
+}

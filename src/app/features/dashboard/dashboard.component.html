@@ -1,0 +1,196 @@
+<div class="page">
+  <header class="topbar">
+    <div class="brand">📸 PhotoSwipe</div>
+    <div class="actions">
+      <span class="user-email">{{ authService.currentUser()?.email }}</span>
+      <button class="btn-ghost" (click)="logout()">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="container">
+    <h2>Your Albums</h2>
+    <div class="toolbar">
+      <div class="search-bar">
+        <input [(ngModel)]="searchQuery" placeholder="Search albums…" class="search-input" />
+        <select [(ngModel)]="searchLang" class="search-lang-select">
+          @for (lang of supportedLangs; track lang.code) {
+            <option [value]="lang.code">{{ lang.label }}</option>
+          }
+        </select>
+      </div>
+      <button class="btn-primary" (click)="openCreateModal()">+ New Album</button>
+    </div>
+    @if (albums().length === 0) {
+      <div class="empty">No albums yet — create one above!</div>
+    } @else if (filteredAlbums.length === 0) {
+      <div class="empty">No albums match your search.</div>
+    } @else {
+      <div class="album-grid">
+        @for (album of filteredAlbums; track album.id) {
+          <div class="album-card" (click)="goAlbum(album)">
+            <div class="album-cover">
+              @if (covers()[album.id!]?.url) {
+                <img [src]="covers()[album.id!]!.url | cloudinary: 'thumb'" [alt]="album.name" />
+              } @else {
+                <div class="no-cover">
+                  <span>📭</span>
+                  <p>No photos yet.<br />Someone's been slacking!</p>
+                </div>
+              }
+            </div>
+            <div class="album-info">
+              @if (renamingId() === album.id) {
+                <div class="rename-row" (click)="$event.stopPropagation()">
+                  <div class="lang-inputs">
+                    @for (lang of supportedLangs; track lang.code) {
+                      <div class="lang-input-row">
+                        <span class="lang-label">{{ lang.label }}</span>
+                        <input
+                          class="rename-input"
+                          [(ngModel)]="renameValues[lang.code]"
+                          (keyup.enter)="confirmRename(album, $event)"
+                          (keyup.escape)="cancelRename($event)"
+                        />
+                      </div>
+                    }
+                  </div>
+                  <div class="rename-actions">
+                    <button class="btn-icon ok" (click)="confirmRename(album, $event)" title="Save">
+                      ✓
+                    </button>
+                    <button class="btn-icon cancel" (click)="cancelRename($event)" title="Cancel">
+                      ✕
+                    </button>
+                  </div>
+                </div>
+              } @else {
+                <div class="album-name-row">
+                  <div class="album-name">{{ album.name }}</div>
+                  <div class="album-meta-actions" (click)="$event.stopPropagation()">
+                    <button
+                      class="btn-icon edit"
+                      (click)="startRename(album, $event)"
+                      title="Rename"
+                    >
+                      ✏️
+                    </button>
+                    <button
+                      class="btn-icon del"
+                      (click)="deleteAlbum(album, $event)"
+                      title="Delete"
+                    >
+                      🗑️
+                    </button>
+                  </div>
+                </div>
+              }
+              <div class="album-actions" (click)="$event.stopPropagation()">
+                <button class="btn-sm" (click)="goUpload(album)">Upload</button>
+                <button class="btn-sm accent" (click)="goSwipe(album)">Swipe</button>
+                <button class="btn-sm" (click)="openCategoryModal(album, $event)">
+                  🏷️ Categories
+                </button>
+                <button class="btn-sm ghost" (click)="openShareModal(album, $event)">
+                  Share Link
+                </button>
+                <button
+                  class="btn-sm"
+                  [class.active]="album.faceRecognitionDisabled"
+                  (click)="toggleFaceRecognition(album, $event)"
+                  [title]="
+                    album.faceRecognitionDisabled
+                      ? 'Face recognition disabled — click to enable'
+                      : 'Face recognition enabled — click to disable'
+                  "
+                >
+                  {{ album.faceRecognitionDisabled ? '🚫 Faces Off' : '🔍 Faces On' }}
+                </button>
+              </div>
+            </div>
+          </div>
+        }
+      </div>
+    }
+  </main>
+
+  <!-- Create Album Modal -->
+  @if (createModalOpen()) {
+    <div class="modal-backdrop" (click)="closeCreateModal()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h3>New Album</h3>
+        <form #createForm="ngForm" (ngSubmit)="submitCreateAlbum(createForm)" novalidate>
+          <div class="lang-inputs">
+            @for (lang of supportedLangs; track lang.code) {
+              <div class="lang-input-row">
+                <label class="lang-label" [for]="'new-' + lang.code">{{ lang.label }}</label>
+                <div class="input-wrap">
+                  <input
+                    [id]="'new-' + lang.code"
+                    [name]="'name-' + lang.code"
+                    [(ngModel)]="newAlbumNames[lang.code]"
+                    required
+                    #field="ngModel"
+                    [class.input-invalid]="field.invalid && field.touched"
+                  />
+                  @if (field.invalid && field.touched) {
+                    <span class="field-error">Required</span>
+                  }
+                </div>
+              </div>
+            }
+          </div>
+          <div class="modal-actions">
+            <button type="button" class="btn-modal-cancel" (click)="closeCreateModal()">
+              Cancel
+            </button>
+            <button type="submit" class="btn-primary" [disabled]="createForm.invalid">
+              Create Album
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  }
+
+  <!-- Category Modal -->
+  @if (categoryModalAlbum()) {
+    <div class="modal-backdrop" (click)="closeCategoryModal()">
+      <div class="modal" (click)="$event.stopPropagation()">
+        <h3>🏷️ Categories — {{ categoryModalAlbum()!.name }}</h3>
+        <p class="modal-sub">
+          Define up to 4 categories. In the Swipe view, press <kbd>1</kbd> <kbd>2</kbd>
+          <kbd>3</kbd> <kbd>4</kbd> to assign them to the current photo. Guests only see photos
+          that have at least one category not marked as hidden.
+        </p>
+        <div class="cat-slots">
+          @for (slot of categorySlots; track $index) {
+            <div class="cat-slot">
+              <span class="cat-slot-key">{{ $index + 1 }}</span>
+              <input
+                class="cat-emoji-input"
+                [(ngModel)]="slot.emoji"
+                placeholder="😀"
+                maxlength="2"
+              />
+              <input class="cat-label-input" [(ngModel)]="slot.label" placeholder="Category name" />
+              <label class="cat-hidden-toggle" title="Hide photos in this category from guests">
+                <input type="checkbox" [(ngModel)]="slot.hidden" /> 🙈 Hidden
+              </label>
+            </div>
+          }
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn-modal-cancel" (click)="closeCategoryModal()">
+            Cancel
+          </button>
+          <button type="button" class="btn-primary" (click)="saveCategories()">
+            Save Categories
+          </button>
+        </div>
+      </div>
+    </div>
+  }
+
+  <!-- Share Link Modal -->
+  <app-share-link-modal [album]="shareLinkModalAlbum()" (closed)="closeShareModal()" />
+</div>

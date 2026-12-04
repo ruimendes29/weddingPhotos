@@ -1,0 +1,71 @@
+<div class="page">
+  <header class="topbar">
+    <button class="back-btn" (click)="back()">← Back</button>
+    <h2>Upload Photos</h2>
+    <span></span>
+  </header>
+
+  <main class="container">
+    <div
+      class="drop-zone"
+      [class.over]="isDragging()"
+      (dragover)="onDragOver($event)"
+      (dragleave)="isDragging.set(false)"
+      (drop)="onDrop($event)"
+      (click)="fileInput.click()"
+    >
+      <span class="drop-icon">📁</span>
+      <p>Drop photos here or <strong>click to browse</strong></p>
+      <p class="hint">Supports JPG, PNG, WebP, GIF — or drop a <strong>.zip</strong> folder</p>
+      <input #fileInput type="file" multiple accept="image/*,.zip,application/zip" (change)="onFileSelect($event)" hidden />
+    </div>
+
+    @if (skippedDuplicates().length > 0) {
+      <div class="dup-notice">
+        ⏭️ {{ skippedDuplicates().length }} photo(s) skipped — a photo with the same name is
+        already in this album or in the queue.
+        <button class="dup-dismiss" (click)="skippedDuplicates.set([])">✕</button>
+      </div>
+    }
+
+    @if (items().length > 0) {
+      <div class="upload-actions">
+        <button class="btn-primary" (click)="uploadAll()" [disabled]="uploading()">
+          {{ uploading() ? 'Uploading…' : 'Upload All' }}
+        </button>
+        <button class="btn-ghost" (click)="clearDone()">Clear done</button>
+      </div>
+
+      <div class="grid">
+        @for (item of items(); track item.preview) {
+          <div class="photo-item" [class]="item.status">
+            <img [src]="item.preview" [alt]="item.file.name" />
+            <div class="overlay">
+              @if (item.status === 'pending') {
+                <button class="remove-btn" (click)="removeItem(item)" title="Remove">✕</button>
+              }
+              @if (item.status === 'uploading') {
+                <div class="progress-bar">
+                  <div class="fill" [style.width.%]="item.progress"></div>
+                </div>
+                <span>{{ item.progress }}%</span>
+              }
+              @if (item.status === 'done') { <span class="badge done">✓ Done</span> }
+              @if (item.status === 'error') {
+                <span class="badge error">✗ Error</span>
+                <button class="retry-btn" (click)="retryItem(item)" title="Retry">↺ Retry</button>
+              }
+            </div>
+          </div>
+        }
+      </div>
+    }
+
+    @if (doneCount() > 0) {
+      <div class="success-bar">
+        {{ doneCount() }} photo(s) uploaded!
+        <button class="btn-sm accent" (click)="goSwipe()">Go to Swipe →</button>
+      </div>
+    }
+  </main>
+</div>

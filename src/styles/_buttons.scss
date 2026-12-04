@@ -1,0 +1,169 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// PhotoSwipe — Shared Button Styles
+// Import in any component that uses standard buttons:
+//   @use '../../../styles/buttons';
+// ─────────────────────────────────────────────────────────────────────────────
+@use 'palette' as *;
+@use 'variables' as *;
+
+// Primary action button — brand gradient fill
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: $btn-pad-y $btn-pad-x;
+  background: $brand-gradient;
+  color: $text-on-brand;
+  border: none;
+  border-radius: $radius-md;
+  font-weight: 600;
+  font-size: $input-font-size;
+  font-family: inherit;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: opacity $transition-base;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+
+  &:not(:disabled):hover {
+    opacity: 0.9;
+  }
+}
+
+// Small secondary button — outlined brand colour
+.btn-sm {
+  padding: $btn-sm-pad-y $btn-sm-pad-x;
+  border-radius: $radius-sm;
+  font-size: 0.82rem;
+  font-family: inherit;
+  cursor: pointer;
+  border: $input-border-width solid $brand-start;
+  background: $surface-card;
+  color: $brand-start;
+  font-weight: 500;
+  transition:
+    background $transition-base,
+    color $transition-base,
+    border-color $transition-base,
+    transform 0.12s,
+    box-shadow $transition-base;
+
+  &:hover {
+    background: $brand-start;
+    color: $text-inverse;
+    box-shadow: $shadow-brand-btn;
+    transform: translateY(-1px);
+  }
+
+  &:active {
+    transform: translateY(0);
+    box-shadow: none;
+  }
+
+  &.accent {
+    background: $brand-start;
+    color: $text-inverse;
+
+    &:hover {
+      background: $brand-end;
+      border-color: $brand-end;
+      box-shadow: $shadow-accent-btn;
+    }
+  }
+
+  &.ghost {
+    border-color: $border-light;
+    color: $text-secondary;
+
+    &:hover {
+      background: $surface-input;
+      color: $text-primary;
+      border-color: #bbb;
+      box-shadow: 0 3px 8px rgba(0, 0, 0, 0.08);
+    }
+  }
+
+  &.danger {
+    border-color: $danger;
+    color: $danger;
+
+    &:hover:not(:disabled) {
+      background: $danger;
+      color: $text-inverse;
+      box-shadow: 0 3px 8px rgba(229, 62, 62, 0.3);
+    }
+
+    &:disabled { opacity: 0.45; cursor: not-allowed; }
+  }
+}
+
+// Ghost / outline button — no fill
+.btn-ghost {
+  background: none;
+  border: $input-border-width solid $border-light;
+  padding: 0.45rem 0.9rem;
+  border-radius: $radius-sm;
+  font-family: inherit;
+  cursor: pointer;
+  font-size: 0.85rem;
+  white-space: nowrap;
+  transition: background $transition-fast;
+
+  &:hover {
+    background: $surface-input;
+  }
+}
+
+// Icon-only button — transparent, square
+.btn-icon {
+  background: none;
+  border: none;
+  cursor: pointer;
+  border-radius: $radius-sm;
+  width: 28px;
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.95rem;
+  padding: 0;
+  transition: background $transition-fast;
+
+  &:hover {
+    background: $surface-input;
+  }
+
+  &.ok {
+    color: #38a169;
+  }
+
+  &.cancel {
+    color: $danger-text;
+    font-size: 0.8rem;
+  }
+
+  &.edit,
+  &.del {
+    font-size: 0.85rem;
+  }
+}
+
+// Modal cancel / secondary action
+.btn-modal-cancel {
+  background: none;
+  border: $input-border-width solid $border-light;
+  border-radius: $radius-md;
+  padding: $btn-pad-y $btn-pad-x;
+  font-size: 0.95rem;
+  font-family: inherit;
+  cursor: pointer;
+  color: $text-secondary;
+  transition: background $transition-fast;
+
+  &:hover {
+    background: $surface-input;
+  }
+}

@@ -1,0 +1,572 @@
+@use '../../../styles/palette' as *;
+@use '../../../styles/variables' as *;
+@use '../../../styles/buttons';
+@use '../../../styles/topbar';
+
+// ── Dark page theme ────────────────────────────────────────────────────────
+.page {
+  background: $surface-page-dark;
+  display: flex;
+  flex-direction: column;
+}
+.topbar {
+  background: $muted-bg;
+  box-shadow: none;
+  color: $text-inverse;
+}
+
+// Topbar content
+.back-btn {
+  color: $muted-text-dark;
+  font-size: 0.95rem;
+}
+.progress-info {
+  font-size: 0.9rem;
+  color: $muted-text-darker;
+  font-weight: 500;
+}
+
+.btn-ghost.sm {
+  background: none;
+  border: 1.5px solid $muted-border;
+  color: $muted-text-darker;
+  padding: 0.4rem 0.9rem;
+  border-radius: $radius-sm;
+  cursor: pointer;
+  font-size: 0.85rem;
+  &.active {
+    border-color: $success;
+    color: $success;
+  }
+}
+.topbar-actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+// ── Swipe stage ────────────────────────────────────────────────────────────
+.swipe-stage {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem 1rem 2rem;
+}
+.state-msg {
+  text-align: center;
+  color: $muted-text-darker;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+.state-msg.done .done-icon {
+  font-size: 4rem;
+}
+.state-msg.done h3 {
+  color: $text-inverse;
+  font-size: 1.5rem;
+  margin: 0;
+}
+.state-msg p {
+  color: $muted-text-dark;
+  margin: 0;
+}
+
+.scan-progress {
+  width: 260px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  align-items: center;
+  p {
+    font-size: 0.9rem;
+  }
+}
+.scan-progress .progress-bar {
+  width: 100%;
+  height: 6px;
+  background: rgba(255, 255, 255, 0.15);
+  border-radius: 3px;
+  overflow: hidden;
+}
+.scan-progress .progress-fill {
+  height: 100%;
+  background: $brand-start;
+  border-radius: 3px;
+  transition: width 0.3s ease;
+}
+.scan-errors {
+  font-size: 0.8rem;
+  color: #fc8181;
+}
+.tag-error {
+  font-size: 0.82rem;
+  color: #fc8181;
+  background: rgba(252, 129, 129, 0.12);
+  border-radius: 6px;
+  padding: 0.4rem 0.8rem;
+  text-align: center;
+}
+
+// ── Card stack ─────────────────────────────────────────────────────────────
+.card-stack {
+  position: relative;
+  width: min(340px, 90vw);
+  height: min(480px, 65vh);
+  margin-bottom: 1.5rem;
+}
+.card {
+  position: absolute;
+  inset: 0;
+  border-radius: $radius-xl;
+  overflow: hidden;
+  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+  cursor: grab;
+  user-select: none;
+  transform-origin: center bottom;
+  background: $surface-card-dark;
+}
+.card.top {
+  cursor: grab;
+}
+.card img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  pointer-events: none;
+}
+
+// ── Face detection spinner ─────────────────────────────────────────────────
+.face-detecting-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  background: rgba(0, 0, 0, 0.45);
+  backdrop-filter: blur(2px);
+  border-radius: inherit;
+  z-index: 8;
+  pointer-events: none;
+
+  span {
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+    letter-spacing: 0.02em;
+  }
+}
+
+.face-detecting-spinner {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.2);
+  border-top-color: #fff;
+  animation: face-spin 0.75s linear infinite;
+}
+
+@keyframes face-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+// \u2500\u2500 Category badges on card \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+.card-cats {
+  position: absolute;
+  bottom: 12px;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  pointer-events: all;
+}
+.card-cat {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  background: rgba(0, 0, 0, 0.45);
+  font-size: 1.3rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition:
+    transform 0.15s,
+    border-color 0.15s,
+    background 0.15s;
+  user-select: none;
+  &--on {
+    border-color: rgba(255, 255, 255, 0.85);
+    background: rgba(255, 255, 255, 0.2);
+    transform: scale(1.15);
+  }
+  &:hover {
+    transform: scale(1.1);
+  }
+}
+
+// \u2500\u2500 Category key hints \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
+.cat-hints {
+  display: flex;
+  gap: 0.75rem;
+  margin-top: 1rem;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+.cat-hint {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.78rem;
+  color: $muted-text-dark;
+  border-radius: $radius-sm;
+  padding: 0.2rem 0.5rem;
+  border: 1px solid transparent;
+  transition:
+    color 0.15s,
+    border-color 0.15s;
+  kbd {
+    background: rgba(255, 255, 255, 0.1);
+    border: 1px solid $muted-border;
+    border-radius: 4px;
+    padding: 0 5px;
+    font-size: 0.72rem;
+    font-family: monospace;
+  }
+  &--on {
+    color: $text-inverse;
+    border-color: rgba(255, 255, 255, 0.2);
+    background: rgba(255, 255, 255, 0.07);
+  }
+}
+
+// ── Status badge ───────────────────────────────────────────────────────────
+.status-badge {
+  padding: 0.4rem 1rem;
+  border-radius: $radius-pill;
+  font-size: 0.85rem;
+  font-weight: 600;
+  background: $danger-bg;
+  color: $danger;
+  margin-bottom: 1.25rem;
+}
+.status-badge.is-public {
+  background: $success-bg;
+  color: $success-soft;
+}
+
+// ── Draw toggle button ─────────────────────────────────────────────────────
+.draw-toggle-btn {
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.3rem 0.85rem;
+  border-radius: $radius-pill;
+  border: 1.5px solid $muted-border;
+  background: rgba(255, 255, 255, 0.06);
+  color: $muted-text-dark;
+  cursor: pointer;
+  margin-bottom: 0.85rem;
+  transition:
+    background 0.15s,
+    border-color 0.15s,
+    color 0.15s;
+  &--active {
+    background: rgba(246, 173, 85, 0.15);
+    border-color: #f6ad55;
+    color: #f6ad55;
+  }
+  &:hover:not(.draw-toggle-btn--active) {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+// ── Confirm all uncertain button ───────────────────────────────────────────
+.confirm-all-btn {
+  font-size: 0.82rem;
+  font-weight: 700;
+  padding: 0.35rem 1rem;
+  border-radius: $radius-pill;
+  border: 1.5px solid #f6ad55;
+  background: rgba(246, 173, 85, 0.18);
+  color: #f6ad55;
+  cursor: pointer;
+  margin-bottom: 0.85rem;
+  transition:
+    background 0.15s,
+    color 0.15s;
+  &:hover:not(:disabled) {
+    background: rgba(246, 173, 85, 0.32);
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+// ── Manual draw overlay (inside card-stack) ────────────────────────────────
+.draw-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  cursor: crosshair;
+  border-radius: $radius-xl;
+  background: rgba(246, 173, 85, 0.05);
+  border: 2px dashed rgba(246, 173, 85, 0.4);
+}
+
+.draw-rect {
+  position: absolute;
+  border: 2px solid #f6ad55;
+  border-radius: 3px;
+  background: rgba(246, 173, 85, 0.12);
+  pointer-events: none;
+}
+
+// ── Action buttons ─────────────────────────────────────────────────────────
+.action-buttons {
+  display: flex;
+  gap: 1.25rem;
+  align-items: center;
+}
+.action-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  border-radius: 50%;
+  cursor: pointer;
+  transition: transform 0.15s;
+  &:active {
+    transform: scale(0.9);
+  }
+  span {
+    font-size: 1.4rem;
+  }
+  small {
+    font-size: 0.7rem;
+    font-weight: 600;
+  }
+}
+
+.private-btn {
+  width: 64px;
+  height: 64px;
+  background: $danger-bg;
+  color: $danger;
+  border: 2px solid $danger;
+}
+.public-btn {
+  width: 64px;
+  height: 64px;
+  background: $success-bg;
+  color: $success-soft;
+  border: 2px solid $success-soft;
+}
+.undo-btn {
+  width: 48px;
+  height: 48px;
+  background: rgba(255, 255, 255, 0.08);
+  color: $muted-text-dark;
+  border: 2px solid $muted-border;
+}
+.undo-btn:disabled {
+  opacity: 0.3;
+  cursor: not-allowed;
+}
+.undo-btn:disabled:active {
+  transform: none;
+}
+
+// ── Face overlays (outside card, border + hover label) ────────────────────
+.face-overlay {
+  position: absolute;
+  border: 2px dashed rgba(255, 255, 255, 0.65);
+  border-radius: 4px;
+  z-index: 10;
+  cursor: pointer;
+  animation: face-pulse 1.8s ease-in-out infinite;
+
+  &--known {
+    border-style: solid;
+    border-color: #48bb78;
+    animation: none;
+    cursor: default;
+  }
+
+  &--uncertain {
+    border-color: #f6ad55;
+    animation: none;
+  }
+}
+
+@keyframes face-pulse {
+  0%,
+  100% {
+    border-color: rgba(255, 255, 255, 0.4);
+  }
+  50% {
+    border-color: rgba(255, 255, 255, 0.9);
+  }
+}
+
+.face-label {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: -2px;
+  display: none;
+  min-width: 60px;
+  pointer-events: none;
+
+  &--visible {
+    display: block;
+  }
+}
+
+.face-chip-known {
+  display: inline-block;
+  background: rgba(72, 187, 120, 0.92);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.face-chip-uncertain {
+  display: inline-block;
+  background: rgba(246, 173, 85, 0.88);
+  color: #fff;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 10px;
+  white-space: nowrap;
+  max-width: 130px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.face-input-row {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  position: relative;
+  pointer-events: auto;
+}
+
+.face-input {
+  min-width: 0;
+  flex: 1;
+  height: 26px;
+  padding: 0 7px;
+  font-size: 0.75rem;
+  border: none;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.72);
+  color: #fff;
+  outline: none;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
+  width: 90px;
+
+  &::placeholder {
+    color: rgba(255, 255, 255, 0.55);
+  }
+  &:focus {
+    background: rgba(0, 0, 0, 0.88);
+  }
+}
+
+.face-ok-btn {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: none;
+  background: rgba(72, 187, 120, 0.9);
+  color: #fff;
+  font-size: 0.85rem;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  backdrop-filter: blur(4px);
+  transition: background 0.15s;
+
+  &:hover:not(:disabled) {
+    background: #38a169;
+  }
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.face-suggestions {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  background: rgba(20, 20, 20, 0.95);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 8px;
+  padding: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 120px;
+  z-index: 20;
+  backdrop-filter: blur(8px);
+}
+
+.face-sug {
+  background: none;
+  border: none;
+  color: #f0f0f0;
+  font-size: 0.8rem;
+  padding: 5px 10px;
+  text-align: left;
+  border-radius: 5px;
+  cursor: pointer;
+  white-space: nowrap;
+
+  &:hover {
+    background: rgba(255, 255, 255, 0.1);
+  }
+}
+
+@media (max-width: 480px) {
+  .topbar {
+    padding: 0 1rem;
+  }
+  .progress-info {
+    font-size: 0.8rem;
+  }
+  .card-stack {
+    width: min(300px, 88vw);
+    height: min(420px, 62vh);
+  }
+  .private-btn,
+  .public-btn {
+    width: 56px;
+    height: 56px;
+  }
+  .undo-btn {
+    width: 42px;
+    height: 42px;
+  }
+}

@@ -1,0 +1,66 @@
+@use '../../../../styles/palette' as *;
+@use '../../../../styles/variables' as *;
+
+:host {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 90vw;
+  height: 75vh;
+  flex-shrink: 0;
+}
+
+img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: $radius-md;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  -webkit-touch-callout: default;
+
+  &.loaded {
+    opacity: 1;
+  }
+}
+
+.lb-skeleton {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  // A neutral 3:2 frame that always fits the stage
+  width: min(100%, calc(75vh * 1.5));
+  aspect-ratio: 3 / 2;
+  max-height: 100%;
+  border-radius: $radius-md;
+  background: linear-gradient(
+    100deg,
+    rgba(255, 255, 255, 0.05) 30%,
+    rgba(255, 255, 255, 0.13) 50%,
+    rgba(255, 255, 255, 0.05) 70%
+  );
+  background-size: 300% 100%;
+  animation: lb-shimmer 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes lb-shimmer {
+  from {
+    background-position: 100% 0;
+  }
+  to {
+    background-position: 0 0;
+  }
+}
+
+@media (max-width: 600px) {
+  :host {
+    width: 98vw;
+    height: 70vh;
+  }
+  .lb-skeleton {
+    width: min(100%, calc(70vh * 1.5));
+  }
+}

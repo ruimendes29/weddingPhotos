@@ -1,0 +1,16 @@
+@use 'styles/palette' as *;
+
+*, *::before, *::after { box-sizing: border-box; }
+
+html {
+  scrollbar-gutter: stable;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, sans-serif;
+  -webkit-font-smoothing: antialiased;
+  background: $surface-page-light;
+}
+
+input, button { font-family: inherit; }

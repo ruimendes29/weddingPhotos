@@ -1,0 +1,276 @@
+<div class="page">
+  <header class="topbar">
+    <button class="back-btn" (click)="back()">← Back</button>
+    <div class="progress-info">
+      @if (photos().length > 0) {
+        <span>{{ currentIndex() + 1 }} / {{ photos().length }}</span>
+      }
+    </div>
+    <div class="topbar-actions">
+      <button
+        class="btn-ghost sm"
+        [class.active]="onlyUncategorized()"
+        (click)="toggleOnlyUncategorized()"
+        title="Only go through photos that don't have a category yet"
+      >
+        {{ onlyUncategorized() ? '✓ Only uncategorized' : 'Only uncategorized' }}
+      </button>
+      <button class="btn-ghost sm" (click)="back()">Done</button>
+    </div>
+  </header>
+
+  <main class="swipe-stage">
+    @if (loading()) {
+      <div class="state-msg">Loading photos…</div>
+    } @else if (photos().length === 0) {
+      <div class="state-msg">
+        @if (onlyUncategorized()) {
+          <p>🎉 Every photo already has a category.</p>
+          <button class="btn-primary" (click)="toggleOnlyUncategorized()">Show all photos</button>
+        } @else {
+          <p>No photos in this album yet.</p>
+          <button class="btn-primary" (click)="goUpload()">Upload Photos</button>
+        }
+      </div>
+    } @else if (finished()) {
+      <div class="state-msg done">
+        <div class="done-icon">🎉</div>
+        <h3>All done!</h3>
+        <p>{{ categorizedCount() }} of {{ photos().length }} photo(s) have a category.</p>
+
+        @if (scanning()) {
+          <div class="scan-progress">
+            <p>Matching faces… {{ scanDone() }} / {{ scanTotal() }}</p>
+            <div class="progress-bar">
+              <div
+                class="progress-fill"
+                [style.width.%]="scanTotal() > 0 ? (scanDone() / scanTotal()) * 100 : 0"
+              ></div>
+            </div>
+            @if (scanErrors() > 0) {
+              <p class="scan-errors">{{ scanErrors() }} photo(s) skipped</p>
+            }
+          </div>
+        } @else if (persons().length > 0) {
+          <button class="btn-ghost sm" (click)="scanAllPhotos()" [disabled]="scanning()">
+            👤 Match faces across album
+          </button>
+        }
+
+        <button class="btn-primary" (click)="restart()">Review again</button>
+      </div>
+    } @else {
+      <!-- Card stack -->
+      <div class="card-stack">
+        @for (photo of visibleCards(); track photo.id; let i = $index) {
+          <div
+            class="card"
+            [class.top]="i === 0"
+            [style.transform]="i === 0 ? dragTransform() : 'scale(' + (0.96 - i * 0.03) + ')'"
+            [style.z-index]="5 - i"
+            [style.transition]="i === 0 && isDragging() ? 'none' : 'transform 0.3s'"
+            (mousedown)="startDrag($event)"
+            (touchstart)="startDragTouch($event)"
+          >
+            <img [src]="photo.url | cloudinary: 'large'" [alt]="photo.name" draggable="false" />
+
+            <!-- Category badges (only on top card) -->
+            @if (i === 0 && categories().length > 0) {
+              <div class="card-cats">
+                @for (cat of categories(); track cat.id) {
+                  <button
+                    class="card-cat"
+                    [class.card-cat--on]="hasCategory(cat.id)"
+                    (mousedown)="$event.stopPropagation()"
+                    (click)="toggleCategory(cat.id)"
+                  >
+                    {{ cat.emoji }}
+                  </button>
+                }
+              </div>
+            }
+
+            <!-- Face detection spinner (top card only) -->
+            @if (i === 0 && detectingFaces()) {
+              <div class="face-detecting-overlay">
+                <div class="face-detecting-spinner"></div>
+                <span>Detecting faces…</span>
+              </div>
+            }
+          </div>
+        }
+
+        <!-- Face overlays — outside card (not clipped), handles border + hover tagging -->
+        @for (face of detectedFaces(); track $index) {
+          <div
+            class="face-overlay"
+            [class.face-overlay--known]="face.saved"
+            [class.face-overlay--uncertain]="
+              !face.saved && face.confidence > 0 && face.confidence < 0.75
+            "
+            [style.left.px]="face.cssLeft"
+            [style.top.px]="face.cssTop"
+            [style.width.px]="face.cssWidth"
+            [style.height.px]="face.cssHeight"
+            (mouseenter)="onFaceEnter(face)"
+            (mouseleave)="onFaceLeave(face, $event)"
+            (click)="onFaceClick(face)"
+            (mousedown)="$event.stopPropagation()"
+            (touchstart)="$event.stopPropagation()"
+          >
+            <!-- Label: always visible for known/uncertain-with-match, hover-only for unknown -->
+            <div
+              class="face-label"
+              [class.face-label--visible]="
+                face.saved ||
+                (!face.saved && face.confidence > 0 && !!face.personName) ||
+                face.hovered ||
+                face.pinned ||
+                face.inputFocused ||
+                face.showSuggestions ||
+                face.saving
+              "
+            >
+              @if (face.saved && face.personName) {
+                <span class="face-chip-known">{{ face.personName }}</span>
+              } @else if (
+                !face.saved &&
+                face.confidence > 0 &&
+                face.personName &&
+                !face.hovered &&
+                !face.inputFocused &&
+                !face.showSuggestions
+              ) {
+                <!-- Uncertain prediction: always visible orange chip; click/hover expands to confirm input -->
+                <span
+                  class="face-chip-uncertain"
+                  (mousedown)="$event.stopPropagation()"
+                  (click)="$event.stopPropagation(); onFaceClick(face)"
+                  >{{ face.personName }}?</span
+                >
+              } @else {
+                <div class="face-input-row">
+                  <input
+                    class="face-input"
+                    type="text"
+                    [placeholder]="
+                      face.confidence > 0 && face.personName ? face.personName + '?' : 'Who?'
+                    "
+                    [(ngModel)]="face.inputValue"
+                    (input)="onFaceInput(face)"
+                    (keydown)="$event.stopPropagation()"
+                    (keydown.enter)="$event.preventDefault(); tagFace(face)"
+                    (focus)="faceInputFocused = true; face.inputFocused = true"
+                    (blur)="onFaceInputBlur(face)"
+                  />
+                  @if (face.inputValue.trim()) {
+                    <button
+                      class="face-ok-btn"
+                      [disabled]="face.saving"
+                      (mousedown)="$event.stopPropagation()"
+                      (click)="$event.stopPropagation(); tagFace(face)"
+                    >
+                      {{ face.saving ? '…' : '✓' }}
+                    </button>
+                  }
+                  @if (face.showSuggestions && face.suggestions.length > 0) {
+                    <div class="face-suggestions">
+                      @for (s of face.suggestions; track s.id) {
+                        <button
+                          class="face-sug"
+                          (mousedown)="$event.preventDefault()"
+                          (click)="tagFace(face, s.name)"
+                        >
+                          {{ s.name }}
+                        </button>
+                      }
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+          </div>
+        }
+
+        <!-- Manual face drawing overlay -->
+        @if (drawingMode()) {
+          <div
+            class="draw-overlay"
+            (mousedown)="onDrawMouseDown($event)"
+            (touchstart)="onDrawTouchStart($event)"
+            (touchmove)="onDrawTouchMove($event)"
+            (touchend)="onDrawTouchEnd()"
+          >
+            @if (drawBox(); as box) {
+              <div
+                class="draw-rect"
+                [style.left.px]="box.left"
+                [style.top.px]="box.top"
+                [style.width.px]="box.width"
+                [style.height.px]="box.height"
+              ></div>
+            }
+          </div>
+        }
+      </div>
+
+      <!-- Draw face button -->
+      <button
+        class="draw-toggle-btn"
+        [class.draw-toggle-btn--active]="drawingMode()"
+        (click)="toggleDrawMode()"
+        (mousedown)="$event.stopPropagation()"
+        title="Draw a face square manually"
+      >
+        {{ drawingMode() ? '✕ Cancel' : '✏️ Draw face' }}
+      </button>
+
+      <!-- Confirm all uncertain faces -->
+      @if (uncertainFaces.length > 0) {
+        <button
+          class="confirm-all-btn"
+          [disabled]="confirmingAll()"
+          (click)="confirmAllUncertain()"
+          (mousedown)="$event.stopPropagation()"
+        >
+          {{ confirmingAll() ? '…' : '✓ Confirm all (' + uncertainFaces.length + ')' }}
+        </button>
+      }
+      <div class="status-badge" [class.is-public]="currentPhoto()?.categories?.length">
+        {{ currentPhoto()?.categories?.length ? '🏷️ Categorized' : '⚪ No category' }}
+      </div>
+
+      @if (tagError()) {
+        <div class="tag-error">⚠️ {{ tagError() }}</div>
+      }
+
+      <!-- Buttons -->
+      <div class="action-buttons">
+        <button
+          class="action-btn undo-btn"
+          (click)="previous()"
+          [disabled]="currentIndex() === 0"
+          title="Previous (←)"
+        >
+          <span>‹</span>
+          <small>Previous</small>
+        </button>
+        <button class="action-btn public-btn" (click)="next()" title="Next (→)">
+          <span>›</span>
+          <small>Next</small>
+        </button>
+      </div>
+
+      <!-- Category key hints -->
+      @if (categories().length > 0) {
+        <div class="cat-hints">
+          @for (cat of categories(); track cat.id) {
+            <div class="cat-hint" [class.cat-hint--on]="hasCategory(cat.id)">
+              <kbd>{{ cat.slot }}</kbd> {{ cat.emoji }} {{ cat.label }}
+            </div>
+          }
+        </div>
+      }
+    }
+  </main>
+</div>

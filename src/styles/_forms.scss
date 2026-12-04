@@ -1,0 +1,177 @@
+// ─────────────────────────────────────────────────────────────────────────────
+// PhotoSwipe — Shared Form / Input Styles
+// Import in any component with form inputs:
+//   @use '../../../styles/forms';
+// ─────────────────────────────────────────────────────────────────────────────
+@use 'palette' as *;
+@use 'variables' as *;
+
+// ── Standard labelled field ───────────────────────────────────────────────
+.field {
+  margin-bottom: 1.25rem;
+
+  label {
+    display: block;
+    font-size: $label-font-size;
+    font-weight: 600;
+    color: $text-secondary;
+    margin-bottom: 0.4rem;
+  }
+
+  input {
+    width: 100%;
+    padding: $input-pad-y $input-pad-x;
+    border: $input-border-width solid $border-light;
+    border-radius: $radius-md;
+    font-size: $input-font-size;
+    font-family: inherit;
+    transition: border-color $transition-base;
+    box-sizing: border-box;
+
+    &:focus {
+      outline: none;
+      border-color: $border-focus;
+    }
+  }
+}
+
+// Inline validation error (below a field)
+.field-error {
+  font-size: 0.75rem;
+  color: $danger-text;
+  margin-top: 0.2rem;
+}
+
+// Form-level error message
+.error {
+  color: $danger-text;
+  font-size: 0.875rem;
+  margin: -0.5rem 0 1rem;
+}
+
+// ── Input with validation wrapping ───────────────────────────────────────
+.input-wrap {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+
+  input {
+    width: 100%;
+    padding: $input-pad-y $input-pad-x;
+    border: $input-border-width solid $border-light;
+    border-radius: $radius-md;
+    font-size: $input-font-size;
+    font-family: inherit;
+    box-sizing: border-box;
+
+    &:focus {
+      outline: none;
+      border-color: $border-focus;
+    }
+
+    &.input-invalid {
+      border-color: $danger-text;
+    }
+  }
+}
+
+// ── Multi-language name inputs ─────────────────────────────────────────────
+.lang-inputs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  width: 100%;
+}
+
+.lang-input-row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.lang-label {
+  font-size: 0.8rem;
+  color: $text-muted;
+  white-space: nowrap;
+  min-width: 110px;
+}
+
+.lang-input-row input,
+.rename-input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  padding: $input-pad-y $input-pad-x;
+  border: $input-border-width solid $border-light;
+  border-radius: $radius-md;
+  font-size: $input-font-size;
+  font-family: inherit;
+  box-sizing: border-box;
+
+  &:focus {
+    outline: none;
+    border-color: $border-focus;
+  }
+
+  &.input-invalid {
+    border-color: $danger-text;
+  }
+}
+
+// ── Rename row (inside album cards) ───────────────────────────────────────
+.rename-row {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.rename-actions {
+  display: flex;
+  gap: 0.25rem;
+  justify-content: flex-end;
+}
+
+// ── Search bar ────────────────────────────────────────────────────────────
+.search-bar {
+  display: flex;
+  align-items: stretch;
+  border: $input-border-width solid $border-light;
+  border-radius: $radius-md;
+  overflow: hidden;
+
+  &:focus-within {
+    border-color: $border-focus;
+  }
+}
+
+.search-input {
+  flex: 1;
+  min-width: 0;
+  padding: 0.65rem $input-pad-x;
+  border: none;
+  font-size: 0.95rem;
+  font-family: inherit;
+  background: $surface-card;
+  color: $text-primary;
+
+  &:focus {
+    outline: none;
+  }
+}
+
+.search-lang-select {
+  border: none;
+  border-left: $input-border-width solid $border-light;
+  padding: 0 0.75rem;
+  font-size: 0.85rem;
+  font-family: inherit;
+  background: $surface-input;
+  color: $text-secondary;
+  cursor: pointer;
+
+  &:focus {
+    outline: none;
+  }
+}
