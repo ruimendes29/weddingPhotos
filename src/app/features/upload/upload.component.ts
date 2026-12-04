@@ -41,6 +41,7 @@ export class UploadComponent implements OnInit {
 
   ngOnInit() {
     this.albumId = this.route.snapshot.paramMap.get('albumId') ?? '';
+    this.destroyRef.onDestroy(() => this.items().forEach((i) => URL.revokeObjectURL(i.preview)));
     this.photoService
       .getAlbumById(this.albumId)
       .pipe(take(1))
@@ -280,7 +281,13 @@ export class UploadComponent implements OnInit {
   }
 
   clearDone() {
-    this.items.update((v) => v.filter((i) => i.status !== 'done'));
+    this.items.update((v) =>
+      v.filter((i) => {
+        if (i.status !== 'done') return true;
+        URL.revokeObjectURL(i.preview);
+        return false;
+      }),
+    );
   }
 
   removeItem(item: UploadItem) {
