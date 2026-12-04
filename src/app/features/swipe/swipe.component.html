@@ -1,276 +1,210 @@
-<div class="page">
-  <header class="topbar">
-    <button class="back-btn" (click)="back()">← Back</button>
-    <div class="progress-info">
-      @if (photos().length > 0) {
-        <span>{{ currentIndex() + 1 }} / {{ photos().length }}</span>
-      }
-    </div>
-    <div class="topbar-actions">
-      <button
-        class="btn-ghost sm"
-        [class.active]="onlyUncategorized()"
-        (click)="toggleOnlyUncategorized()"
-        title="Only go through photos that don't have a category yet"
-      >
-        {{ onlyUncategorized() ? '✓ Only uncategorized' : 'Only uncategorized' }}
-      </button>
-      <button class="btn-ghost sm" (click)="back()">Done</button>
-    </div>
-  </header>
+<div class="page theme-dark sort">
+  <app-topbar heading="Classificar" [back]="'/album/' + albumId">
+    @if (photos().length > 0) {
+      <span class="sort__count" aria-live="polite">{{ finished() ? photos().length : currentIndex() + 1 }} / {{ photos().length }}</span>
+    }
+    <button
+      type="button"
+      class="btn"
+      [attr.aria-pressed]="onlyUncategorized()"
+      (click)="toggleOnlyUncategorized()"
+      aria-label="Só as fotos sem categoria"
+      title="Só as fotos que ainda não têm categoria"
+    >
+      <app-icon name="tag" /><span class="btn__label--wide">Só sem categoria</span>
+    </button>
+  </app-topbar>
 
-  <main class="swipe-stage">
+  <div class="sort__progress" aria-hidden="true"><div [style.width.%]="progress()"></div></div>
+
+  <main class="sort__main">
     @if (loading()) {
-      <div class="state-msg">Loading photos…</div>
+      <div class="state"><div class="spinner"></div><p>A carregar fotos…</p></div>
     } @else if (photos().length === 0) {
-      <div class="state-msg">
+      <div class="state">
         @if (onlyUncategorized()) {
-          <p>🎉 Every photo already has a category.</p>
-          <button class="btn-primary" (click)="toggleOnlyUncategorized()">Show all photos</button>
+          <p class="state__title">Todas as fotos já têm categoria</p>
+          <button type="button" class="btn" (click)="toggleOnlyUncategorized()">Ver todas as fotos</button>
         } @else {
-          <p>No photos in this album yet.</p>
-          <button class="btn-primary" (click)="goUpload()">Upload Photos</button>
+          <p class="state__title">Este álbum ainda está vazio</p>
+          <a class="btn btn--primary" [routerLink]="['/upload', albumId]"><app-icon name="upload" /> Carregar fotos</a>
         }
       </div>
     } @else if (finished()) {
-      <div class="state-msg done">
-        <div class="done-icon">🎉</div>
-        <h3>All done!</h3>
-        <p>{{ categorizedCount() }} of {{ photos().length }} photo(s) have a category.</p>
+      <div class="state">
+        <p class="state__title">Chegaste ao fim</p>
+        <p class="state__text">{{ categorizedCount() }} de {{ photos().length }} fotos têm categoria.</p>
 
         @if (scanning()) {
-          <div class="scan-progress">
-            <p>Matching faces… {{ scanDone() }} / {{ scanTotal() }}</p>
-            <div class="progress-bar">
-              <div
-                class="progress-fill"
-                [style.width.%]="scanTotal() > 0 ? (scanDone() / scanTotal()) * 100 : 0"
-              ></div>
-            </div>
+          <div class="scan">
+            <p>A procurar caras… {{ scanDone() }} / {{ scanTotal() }}</p>
+            <div class="progress"><div [style.width.%]="scanTotal() > 0 ? (scanDone() / scanTotal()) * 100 : 0"></div></div>
             @if (scanErrors() > 0) {
-              <p class="scan-errors">{{ scanErrors() }} photo(s) skipped</p>
+              <p class="scan__err">{{ scanErrors() }} fotos não foram analisadas.</p>
             }
           </div>
-        } @else if (persons().length > 0) {
-          <button class="btn-ghost sm" (click)="scanAllPhotos()" [disabled]="scanning()">
-            👤 Match faces across album
-          </button>
         }
 
-        <button class="btn-primary" (click)="restart()">Review again</button>
+        <div class="state__actions">
+          <button type="button" class="btn" (click)="restart()"><app-icon name="refresh" /> Voltar ao início</button>
+          @if (persons().length > 0) {
+            <button type="button" class="btn" (click)="scanAllPhotos()" [disabled]="scanning()"><app-icon name="face" /> Procurar caras no álbum</button>
+          }
+          <a class="btn btn--primary" [routerLink]="['/album', albumId]">Ver o álbum</a>
+        </div>
       </div>
     } @else {
-      <!-- Card stack -->
-      <div class="card-stack">
-        @for (photo of visibleCards(); track photo.id; let i = $index) {
-          <div
-            class="card"
-            [class.top]="i === 0"
-            [style.transform]="i === 0 ? dragTransform() : 'scale(' + (0.96 - i * 0.03) + ')'"
-            [style.z-index]="5 - i"
-            [style.transition]="i === 0 && isDragging() ? 'none' : 'transform 0.3s'"
-            (mousedown)="startDrag($event)"
-            (touchstart)="startDragTouch($event)"
-          >
-            <img [src]="photo.url | cloudinary: 'large'" [alt]="photo.name" draggable="false" />
-
-            <!-- Category badges (only on top card) -->
-            @if (i === 0 && categories().length > 0) {
-              <div class="card-cats">
-                @for (cat of categories(); track cat.id) {
-                  <button
-                    class="card-cat"
-                    [class.card-cat--on]="hasCategory(cat.id)"
-                    (mousedown)="$event.stopPropagation()"
-                    (click)="toggleCategory(cat.id)"
-                  >
-                    {{ cat.emoji }}
-                  </button>
-                }
-              </div>
+      <div class="stage">
+        @if (!album()?.faceRecognitionDisabled) {
+          <div class="stage__tools">
+            @if (uncertainFaces.length > 0) {
+              <button type="button" class="btn btn--sm" [disabled]="confirmingAll()" (click)="confirmAllUncertain()" (mousedown)="$event.stopPropagation()">
+                <app-icon name="check" /> Confirmar {{ uncertainFaces.length }} {{ uncertainFaces.length === 1 ? 'cara' : 'caras' }}
+              </button>
             }
-
-            <!-- Face detection spinner (top card only) -->
-            @if (i === 0 && detectingFaces()) {
-              <div class="face-detecting-overlay">
-                <div class="face-detecting-spinner"></div>
-                <span>Detecting faces…</span>
-              </div>
-            }
+            <button
+              type="button"
+              class="btn btn--sm"
+              [attr.aria-pressed]="drawingMode()"
+              (click)="toggleDrawMode()"
+              (mousedown)="$event.stopPropagation()"
+              title="Desenha um quadrado à volta de uma cara que não foi encontrada"
+            >
+              <app-icon name="square" /> Marcar cara
+            </button>
           </div>
         }
 
-        <!-- Face overlays — outside card (not clipped), handles border + hover tagging -->
-        @for (face of detectedFaces(); track $index) {
-          <div
-            class="face-overlay"
-            [class.face-overlay--known]="face.saved"
-            [class.face-overlay--uncertain]="
-              !face.saved && face.confidence > 0 && face.confidence < 0.75
-            "
-            [style.left.px]="face.cssLeft"
-            [style.top.px]="face.cssTop"
-            [style.width.px]="face.cssWidth"
-            [style.height.px]="face.cssHeight"
-            (mouseenter)="onFaceEnter(face)"
-            (mouseleave)="onFaceLeave(face, $event)"
-            (click)="onFaceClick(face)"
-            (mousedown)="$event.stopPropagation()"
-            (touchstart)="$event.stopPropagation()"
-          >
-            <!-- Label: always visible for known/uncertain-with-match, hover-only for unknown -->
+        <div class="card-stack">
+          @for (photo of visibleCards(); track photo.id; let i = $index) {
             <div
-              class="face-label"
-              [class.face-label--visible]="
-                face.saved ||
-                (!face.saved && face.confidence > 0 && !!face.personName) ||
-                face.hovered ||
-                face.pinned ||
-                face.inputFocused ||
-                face.showSuggestions ||
-                face.saving
-              "
+              class="card"
+              [class.top]="i === 0"
+              [style.transform]="i === 0 ? dragTransform() : null"
+              [style.transition]="i === 0 && isDragging() ? 'none' : null"
+              (mousedown)="startDrag($event)"
+              (touchstart)="startDragTouch($event)"
             >
-              @if (face.saved && face.personName) {
-                <span class="face-chip-known">{{ face.personName }}</span>
-              } @else if (
-                !face.saved &&
-                face.confidence > 0 &&
-                face.personName &&
-                !face.hovered &&
-                !face.inputFocused &&
-                !face.showSuggestions
-              ) {
-                <!-- Uncertain prediction: always visible orange chip; click/hover expands to confirm input -->
-                <span
-                  class="face-chip-uncertain"
-                  (mousedown)="$event.stopPropagation()"
-                  (click)="$event.stopPropagation(); onFaceClick(face)"
-                  >{{ face.personName }}?</span
-                >
-              } @else {
-                <div class="face-input-row">
-                  <input
-                    class="face-input"
-                    type="text"
-                    [placeholder]="
-                      face.confidence > 0 && face.personName ? face.personName + '?' : 'Who?'
-                    "
-                    [(ngModel)]="face.inputValue"
-                    (input)="onFaceInput(face)"
-                    (keydown)="$event.stopPropagation()"
-                    (keydown.enter)="$event.preventDefault(); tagFace(face)"
-                    (focus)="faceInputFocused = true; face.inputFocused = true"
-                    (blur)="onFaceInputBlur(face)"
-                  />
-                  @if (face.inputValue.trim()) {
-                    <button
-                      class="face-ok-btn"
-                      [disabled]="face.saving"
-                      (mousedown)="$event.stopPropagation()"
-                      (click)="$event.stopPropagation(); tagFace(face)"
-                    >
-                      {{ face.saving ? '…' : '✓' }}
-                    </button>
-                  }
-                  @if (face.showSuggestions && face.suggestions.length > 0) {
-                    <div class="face-suggestions">
-                      @for (s of face.suggestions; track s.id) {
-                        <button
-                          class="face-sug"
-                          (mousedown)="$event.preventDefault()"
-                          (click)="tagFace(face, s.name)"
-                        >
-                          {{ s.name }}
-                        </button>
-                      }
-                    </div>
-                  }
-                </div>
+              <img [src]="photo.url | cloudinary: 'large'" [alt]="i === 0 ? photo.name : ''" draggable="false" />
+              @if (i === 0 && detectingFaces()) {
+                <div class="detecting"><div class="spinner"></div><span>A procurar caras…</span></div>
               }
             </div>
-          </div>
-        }
+          }
 
-        <!-- Manual face drawing overlay -->
-        @if (drawingMode()) {
-          <div
-            class="draw-overlay"
-            (mousedown)="onDrawMouseDown($event)"
-            (touchstart)="onDrawTouchStart($event)"
-            (touchmove)="onDrawTouchMove($event)"
-            (touchend)="onDrawTouchEnd()"
-          >
-            @if (drawBox(); as box) {
+          @for (face of detectedFaces(); track $index) {
+            <div
+              class="face"
+              [class.face--known]="face.saved"
+              [class.face--unsure]="!face.saved && face.confidence > 0 && face.confidence < 0.75"
+              [style.left.px]="face.cssLeft"
+              [style.top.px]="face.cssTop"
+              [style.width.px]="face.cssWidth"
+              [style.height.px]="face.cssHeight"
+              (mouseenter)="onFaceEnter(face)"
+              (mouseleave)="onFaceLeave(face, $event)"
+              (click)="onFaceClick(face)"
+              (mousedown)="$event.stopPropagation()"
+              (touchstart)="$event.stopPropagation()"
+            >
               <div
-                class="draw-rect"
-                [style.left.px]="box.left"
-                [style.top.px]="box.top"
-                [style.width.px]="box.width"
-                [style.height.px]="box.height"
-              ></div>
-            }
-          </div>
-        }
-      </div>
+                class="face__label"
+                [class.face__label--on]="
+                  face.saved ||
+                  (!face.saved && face.confidence > 0 && !!face.personName) ||
+                  face.hovered ||
+                  face.pinned ||
+                  face.inputFocused ||
+                  face.showSuggestions ||
+                  face.saving
+                "
+              >
+                @if (face.saved && face.personName) {
+                  <span class="face__chip face__chip--known">{{ face.personName }}</span>
+                } @else if (!face.saved && face.confidence > 0 && face.personName && !face.hovered && !face.inputFocused && !face.showSuggestions) {
+                  <button type="button" class="face__chip face__chip--unsure" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); onFaceClick(face)">
+                    {{ face.personName }}?
+                  </button>
+                } @else {
+                  <div class="face__form">
+                    <input
+                      class="face__input"
+                      type="text"
+                      aria-label="Nome da pessoa"
+                      [placeholder]="face.confidence > 0 && face.personName ? face.personName + '?' : 'Quem é?'"
+                      [(ngModel)]="face.inputValue"
+                      (input)="onFaceInput(face)"
+                      (keydown)="$event.stopPropagation()"
+                      (keydown.enter)="$event.preventDefault(); tagFace(face)"
+                      (focus)="faceInputFocused = true; face.inputFocused = true"
+                      (blur)="onFaceInputBlur(face)"
+                    />
+                    @if (face.inputValue.trim()) {
+                      <button type="button" class="face__ok" aria-label="Guardar nome" [disabled]="face.saving" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); tagFace(face)">
+                        <app-icon name="check" />
+                      </button>
+                    }
+                    @if (face.showSuggestions && face.suggestions.length > 0) {
+                      <div class="face__sugs">
+                        @for (s of face.suggestions; track s.id) {
+                          <button type="button" class="menu-item" (mousedown)="$event.preventDefault()" (click)="tagFace(face, s.name)">{{ s.name }}</button>
+                        }
+                      </div>
+                    }
+                  </div>
+                }
+              </div>
+            </div>
+          }
 
-      <!-- Draw face button -->
-      <button
-        class="draw-toggle-btn"
-        [class.draw-toggle-btn--active]="drawingMode()"
-        (click)="toggleDrawMode()"
-        (mousedown)="$event.stopPropagation()"
-        title="Draw a face square manually"
-      >
-        {{ drawingMode() ? '✕ Cancel' : '✏️ Draw face' }}
-      </button>
-
-      <!-- Confirm all uncertain faces -->
-      @if (uncertainFaces.length > 0) {
-        <button
-          class="confirm-all-btn"
-          [disabled]="confirmingAll()"
-          (click)="confirmAllUncertain()"
-          (mousedown)="$event.stopPropagation()"
-        >
-          {{ confirmingAll() ? '…' : '✓ Confirm all (' + uncertainFaces.length + ')' }}
-        </button>
-      }
-      <div class="status-badge" [class.is-public]="currentPhoto()?.categories?.length">
-        {{ currentPhoto()?.categories?.length ? '🏷️ Categorized' : '⚪ No category' }}
-      </div>
-
-      @if (tagError()) {
-        <div class="tag-error">⚠️ {{ tagError() }}</div>
-      }
-
-      <!-- Buttons -->
-      <div class="action-buttons">
-        <button
-          class="action-btn undo-btn"
-          (click)="previous()"
-          [disabled]="currentIndex() === 0"
-          title="Previous (←)"
-        >
-          <span>‹</span>
-          <small>Previous</small>
-        </button>
-        <button class="action-btn public-btn" (click)="next()" title="Next (→)">
-          <span>›</span>
-          <small>Next</small>
-        </button>
-      </div>
-
-      <!-- Category key hints -->
-      @if (categories().length > 0) {
-        <div class="cat-hints">
-          @for (cat of categories(); track cat.id) {
-            <div class="cat-hint" [class.cat-hint--on]="hasCategory(cat.id)">
-              <kbd>{{ cat.slot }}</kbd> {{ cat.emoji }} {{ cat.label }}
+          @if (drawingMode()) {
+            <div
+              class="draw"
+              (mousedown)="onDrawMouseDown($event)"
+              (touchstart)="onDrawTouchStart($event)"
+              (touchmove)="onDrawTouchMove($event)"
+              (touchend)="onDrawTouchEnd()"
+            >
+              @if (drawBox(); as box) {
+                <div class="draw__rect" [style.left.px]="box.left" [style.top.px]="box.top" [style.width.px]="box.width" [style.height.px]="box.height"></div>
+              }
             </div>
           }
         </div>
-      }
+
+        @if (tagError()) {
+          <p class="notice notice--error stage__error" role="alert"><app-icon name="alert" /><span>{{ tagError() }}</span></p>
+        }
+      </div>
+
+      <div class="controls">
+        @if (categories().length > 0) {
+          <div class="keys" role="group" aria-label="Categorias desta foto">
+            @for (cat of categories(); track cat.id) {
+              <button type="button" class="key" [attr.aria-pressed]="hasCategory(cat.id)" (click)="toggleCategory(cat.id)">
+                <kbd>{{ cat.slot }}</kbd>
+                <span class="key__emoji" aria-hidden="true">{{ cat.emoji }}</span>
+                <span class="key__label">{{ cat.label }}</span>
+                <span class="key__state" aria-hidden="true"><app-icon name="check" /></span>
+              </button>
+            }
+          </div>
+        } @else {
+          <p class="controls__none">
+            Este álbum ainda não tem categorias. Define-as no menu do álbum, em <a [routerLink]="['/dashboard']">Álbuns</a>.
+          </p>
+        }
+
+        <div class="nav">
+          <button type="button" class="btn nav__btn" (click)="previous()" [disabled]="currentIndex() === 0" aria-label="Foto anterior">
+            <app-icon name="chevron-left" /><span class="btn__label--wide">Anterior</span>
+          </button>
+          <p class="nav__hint">Setas ou arrastar mudam de foto. Teclas 1 a 4 marcam as categorias.</p>
+          <button type="button" class="btn btn--primary nav__btn" (click)="next()" aria-label="Foto seguinte">
+            <span class="btn__label--wide">Seguinte</span><app-icon name="chevron-right" />
+          </button>
+        </div>
+      </div>
     }
   </main>
 </div>

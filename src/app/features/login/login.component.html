@@ -1,62 +1,55 @@
-<div class="auth-page">
-  <div class="auth-card">
-    <div class="brand">
-      <span class="brand-icon">📸</span>
-      <h1>PhotoSwipe</h1>
-      <p>Your private photo sharing space</p>
+<main class="auth">
+  <div class="auth__intro">
+    <p class="wordmark">PhotoSwipe</p>
+    <h1 class="display">As fotos do casamento, arrumadas para quem lá esteve.</h1>
+  </div>
+
+  <section class="auth__card" aria-label="Acesso">
+    <div class="seg auth__modes" role="group" aria-label="Escolher">
+      <button type="button" [attr.aria-pressed]="mode() === 'login'" (click)="setMode('login')">Entrar</button>
+      <button type="button" [attr.aria-pressed]="mode() === 'register'" (click)="setMode('register')">Criar conta</button>
     </div>
 
-    <div class="tabs">
-      <button [class.active]="mode() === 'login'" (click)="mode.set('login')">Sign In</button>
-      <button [class.active]="mode() === 'register'" (click)="mode.set('register')">Create Account</button>
-    </div>
+    <form class="auth__form" (ngSubmit)="submit()" novalidate>
+      <label class="field">
+        <span class="field__label">Email</span>
+        <input class="input" type="email" [(ngModel)]="email" name="email" required autocomplete="email" />
+      </label>
 
-    <form (ngSubmit)="submit()" #f="ngForm">
-      <div class="field">
-        <label>Email</label>
-        <input type="email" [(ngModel)]="email" name="email" required placeholder="you@example.com" autocomplete="email" />
-      </div>
-      <div class="field">
-        <label>Password</label>
-        <div class="password-wrap">
+      <label class="field">
+        <span class="field__label">Palavra-passe</span>
+        <span class="password">
           <input
+            class="input"
             [type]="showPassword() ? 'text' : 'password'"
             [(ngModel)]="password"
             name="password"
             required
-            placeholder="••••••••"
             [autocomplete]="mode() === 'login' ? 'current-password' : 'new-password'"
           />
           <button
             type="button"
-            class="toggle-password"
+            class="btn btn--quiet btn--icon btn--sm"
             (click)="togglePassword()"
-            [attr.aria-label]="showPassword() ? 'Hide password' : 'Show password'"
+            [attr.aria-label]="showPassword() ? 'Esconder palavra-passe' : 'Mostrar palavra-passe'"
             [attr.aria-pressed]="showPassword()"
           >
-            {{ showPassword() ? '🙈' : '👁️' }}
+            <app-icon [name]="showPassword() ? 'eye-off' : 'eye'" />
           </button>
-        </div>
-      </div>
+        </span>
+      </label>
+
+      <p class="auth__msg" [class.auth__msg--error]="error()" role="status">{{ error() || info() }}</p>
+
+      <button type="submit" class="btn btn--primary btn--block" [disabled]="loading()">
+        {{ mode() === 'login' ? 'Entrar' : 'Criar conta' }}
+      </button>
 
       @if (mode() === 'login') {
-        <div class="forgot-row">
-          <button type="button" class="link-btn" (click)="forgotPassword()" [disabled]="loading()">
-            Forgot password?
-          </button>
-        </div>
+        <button type="button" class="btn btn--quiet btn--block" (click)="forgotPassword()" [disabled]="loading()">
+          Esqueci-me da palavra-passe
+        </button>
       }
-
-      @if (error()) {
-        <p class="error">{{ error() }}</p>
-      }
-      @if (info()) {
-        <p class="info">{{ info() }}</p>
-      }
-
-      <button type="submit" class="btn-primary" [disabled]="loading()">
-        {{ loading() ? 'Please wait…' : (mode() === 'login' ? 'Sign In' : 'Create Account') }}
-      </button>
     </form>
-  </div>
-</div>
+  </section>
+</main>

@@ -1,71 +1,96 @@
 <div class="page">
-  <header class="topbar">
-    <button class="back-btn" (click)="back()">← Back</button>
-    <h2>Upload Photos</h2>
-    <span></span>
-  </header>
+  <app-topbar heading="Carregar fotos" [back]="'/album/' + albumId">
+    @if (doneCount() > 0) {
+      <a class="btn btn--primary" [routerLink]="['/swipe', albumId]" [queryParams]="{ uncategorized: 1 }" aria-label="Classificar as fotos">
+        <app-icon name="sort" /><span class="btn__label--wide">Classificar</span>
+      </a>
+    }
+  </app-topbar>
 
   <main class="container">
-    <div
-      class="drop-zone"
-      [class.over]="isDragging()"
+    <button
+      type="button"
+      class="drop"
+      [class.drop--over]="isDragging()"
       (dragover)="onDragOver($event)"
       (dragleave)="isDragging.set(false)"
       (drop)="onDrop($event)"
       (click)="fileInput.click()"
     >
-      <span class="drop-icon">📁</span>
-      <p>Drop photos here or <strong>click to browse</strong></p>
-      <p class="hint">Supports JPG, PNG, WebP, GIF — or drop a <strong>.zip</strong> folder</p>
-      <input #fileInput type="file" multiple accept="image/*,.zip,application/zip" (change)="onFileSelect($event)" hidden />
-    </div>
+      <app-icon name="upload" />
+      <span class="drop__title">Larga aqui as fotos ou escolhe-as no computador</span>
+      <span class="drop__hint">JPG, PNG, WebP ou GIF. Também aceita uma pasta em .zip. Fotos com um nome que já existe no álbum são ignoradas.</span>
+    </button>
+    <input #fileInput type="file" multiple accept="image/*,.zip,application/zip" (change)="onFileSelect($event)" hidden />
 
     @if (skippedDuplicates().length > 0) {
-      <div class="dup-notice">
-        ⏭️ {{ skippedDuplicates().length }} photo(s) skipped — a photo with the same name is
-        already in this album or in the queue.
-        <button class="dup-dismiss" (click)="skippedDuplicates.set([])">✕</button>
+      <div class="notice notice--warn upload__notice" role="status">
+        <app-icon name="alert" />
+        <span class="grow">
+          {{ skippedDuplicates().length }} {{ skippedDuplicates().length === 1 ? 'foto ignorada: já existe' : 'fotos ignoradas: já existem' }}
+          no álbum ou na fila com o mesmo nome.
+        </span>
+        <button type="button" class="btn btn--icon btn--quiet btn--sm" aria-label="Fechar aviso" (click)="skippedDuplicates.set([])">
+          <app-icon name="x" />
+        </button>
       </div>
     }
 
     @if (items().length > 0) {
-      <div class="upload-actions">
-        <button class="btn-primary" (click)="uploadAll()" [disabled]="uploading()">
-          {{ uploading() ? 'Uploading…' : 'Upload All' }}
+      <div class="bar">
+        <p class="bar__status" aria-live="polite">
+          @if (uploading()) {
+            A carregar… {{ doneCount() }} de {{ items().length }}
+          } @else {
+            {{ pendingCount() }} na fila, {{ doneCount() }} carregadas
+            @if (errorCount() > 0) {
+              <span class="bar__err">, {{ errorCount() }} com erro</span>
+            }
+          }
+        </p>
+        <button type="button" class="btn" (click)="clearDone()" [disabled]="doneCount() === 0 || uploading()">
+          Tirar as carregadas
         </button>
-        <button class="btn-ghost" (click)="clearDone()">Clear done</button>
+        <button type="button" class="btn btn--primary bar__go" (click)="uploadAll()" [disabled]="uploading() || pendingCount() === 0">
+          @if (uploading()) {
+            <span class="spinner spinner--sm" aria-hidden="true"></span> A carregar
+          } @else {
+            <app-icon name="upload" /> Carregar {{ pendingCount() }}
+          }
+        </button>
+      </div>
+      <div class="progress bar__progress" aria-hidden="true">
+        <div [style.width.%]="items().length ? (doneCount() / items().length) * 100 : 0"></div>
       </div>
 
-      <div class="grid">
+      <ul class="queue">
         @for (item of items(); track item.preview) {
-          <div class="photo-item" [class]="item.status">
+          <li class="item" [class]="'item--' + item.status">
             <img [src]="item.preview" [alt]="item.file.name" />
-            <div class="overlay">
-              @if (item.status === 'pending') {
-                <button class="remove-btn" (click)="removeItem(item)" title="Remove">✕</button>
+            <span class="item__name">{{ item.file.name }}</span>
+            @switch (item.status) {
+              @case ('pending') {
+                <button type="button" class="item__btn" [attr.aria-label]="'Tirar ' + item.file.name + ' da fila'" (click)="removeItem(item)">
+                  <app-icon name="x" />
+                </button>
               }
-              @if (item.status === 'uploading') {
-                <div class="progress-bar">
-                  <div class="fill" [style.width.%]="item.progress"></div>
-                </div>
-                <span>{{ item.progress }}%</span>
+              @case ('uploading') {
+                <span class="item__state">
+                  <span class="progress"><div [style.width.%]="item.progress"></div></span>
+                </span>
               }
-              @if (item.status === 'done') { <span class="badge done">✓ Done</span> }
-              @if (item.status === 'error') {
-                <span class="badge error">✗ Error</span>
-                <button class="retry-btn" (click)="retryItem(item)" title="Retry">↺ Retry</button>
+              @case ('done') {
+                <span class="item__badge item__badge--ok"><app-icon name="check" /></span>
               }
-            </div>
-          </div>
+              @case ('error') {
+                <button type="button" class="item__state item__retry" (click)="retryItem(item)">
+                  <app-icon name="refresh" /> Tentar de novo
+                </button>
+              }
+            }
+          </li>
         }
-      </div>
-    }
-
-    @if (doneCount() > 0) {
-      <div class="success-bar">
-        {{ doneCount() }} photo(s) uploaded!
-        <button class="btn-sm accent" (click)="goSwipe()">Go to Swipe →</button>
-      </div>
+      </ul>
     }
   </main>
 </div>

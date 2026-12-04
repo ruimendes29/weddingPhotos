@@ -1,13 +1,14 @@
 import { Component, inject, input, output, signal, effect, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Subscription } from 'rxjs';
 import { PhotoService, Album, AlbumCategory, ShareLink } from '../../../core/services/photo.service';
+import { DialogComponent } from '../dialog/dialog.component';
+import { IconComponent } from '../icon/icon.component';
 
 @Component({
   selector: 'app-share-link-modal',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, DialogComponent, IconComponent],
   templateUrl: './share-link-modal.component.html',
   styleUrl: './share-link-modal.component.scss',
 })
@@ -83,15 +84,15 @@ export class ShareLinkModalComponent implements OnDestroy {
 
   linkDescription(link: ShareLink): string {
     if (link.label) return link.label;
-    if (link.mode === 'all') return 'All guest photos';
+    if (link.mode === 'all') return 'Todas as fotos dos convidados';
     const n = link.categoryIds.length;
-    return `${n} categor${n === 1 ? 'y' : 'ies'}`;
+    return n === 1 ? '1 categoria' : `${n} categorias`;
   }
 
-  linkCategories(link: ShareLink): import('../../../core/services/photo.service').AlbumCategory[] {
+  linkCategories(link: ShareLink): AlbumCategory[] {
     if (link.mode !== 'categories' || !link.categoryIds.length) return [];
     const cats = this.categoriesForAlbum;
-    return link.categoryIds.map(id => cats.find(c => c.id === id)).filter(Boolean) as import('../../../core/services/photo.service').AlbumCategory[];
+    return link.categoryIds.map(id => cats.find(c => c.id === id)).filter(Boolean) as AlbumCategory[];
   }
 
   createAndCopyShareLink() {
@@ -108,9 +109,8 @@ export class ShareLinkModalComponent implements OnDestroy {
       });
   }
 
-  confirmDeleteShareLink(link: ShareLink, event: Event) {
-    event.stopPropagation();
-    if (!confirm('Delete this share link? Anyone with the link will lose access.')) return;
+  confirmDeleteShareLink(link: ShareLink) {
+    if (!confirm('Apagar este link? Quem o tiver deixa de ver as fotos.')) return;
     this.photoService.deleteShareLink(link.id!).subscribe();
   }
 }

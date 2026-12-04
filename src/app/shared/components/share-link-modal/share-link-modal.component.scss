@@ -1,131 +1,77 @@
-@use '../../../../styles/palette' as *;
-@use '../../../../styles/variables' as *;
-
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: $overlay-modal;
-  z-index: 1000;
+.share {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem;
-}
+  flex-direction: column;
+  gap: 10px;
+  padding: 4px 0 20px;
 
-.modal {
-  background: $surface-card;
-  border-radius: $radius-xl;
-  padding: 2rem;
-  width: 100%;
-  max-width: 500px;
-  box-shadow: $shadow-modal;
-  max-height: 90vh;
-  overflow-y: auto;
-
-  h3 {
-    margin: 0 0 1.5rem;
-    font-size: 1.2rem;
-    color: $text-primary;
+  & + & {
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
   }
 }
 
-.share-section {
-  margin-bottom: 1.25rem;
-  &:last-of-type { margin-bottom: 0; }
-}
-
-.share-section-label {
-  font-size: 0.75rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em;
-  color: $text-muted; margin-bottom: 0.5rem;
-}
-
-.share-link-row {
-  display: flex; align-items: flex-start; gap: 0.5rem;
-  padding: 0.5rem 0.6rem; background: $surface-input; border-radius: $radius-md;
-  margin-bottom: 0.4rem;
-}
-
-.share-link-url {
-  flex: 1; font-size: 0.75rem; color: $text-secondary; overflow: hidden;
-  text-overflow: ellipsis; white-space: nowrap;
-}
-
-.share-link-label { font-size: 0.85rem; color: $text-primary; font-weight: 500; flex: 1; }
-.share-link-meta { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.3rem; }
-.share-link-cats { display: flex; flex-wrap: wrap; gap: 0.3rem; }
-.share-cat-chip {
-  background: #eef0ff; border: 1px solid rgba(102,126,234,0.3); color: $brand-start;
-  border-radius: $radius-pill; padding: 0.1rem 0.55rem; font-size: 0.75rem; font-weight: 500;
-  white-space: nowrap;
-}
-.share-link-actions { display: flex; gap: 0.35rem; flex-shrink: 0; align-self: flex-start; }
-
-.btn-copy {
-  background: $brand-gradient; color: #fff; border: none; border-radius: $radius-sm;
-  padding: 0.3rem 0.7rem; font-size: 0.78rem; font-weight: 600; cursor: pointer;
-  white-space: nowrap; transition: opacity 0.15s; flex-shrink: 0;
-  &:hover { opacity: 0.85; }
-  &.copied { background: $success; }
-}
-
-.btn-del-link {
-  background: none; border: none; cursor: pointer; font-size: 1rem; padding: 0.2rem 0.4rem;
-  border-radius: $radius-sm; opacity: 0.6;
-  &:hover { opacity: 1; background: rgba(252, 129, 129, 0.15); }
-}
-
-.share-mode-radios {
-  display: flex; gap: 1rem; margin-bottom: 0.75rem;
-  label { display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer; }
-}
-
-.share-cat-checks {
-  display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem;
-}
-
-.share-cat-option {
-  display: flex; align-items: center; gap: 0.4rem; font-size: 0.9rem; cursor: pointer;
-  background: $surface-input; border-radius: $radius-sm; padding: 0.3rem 0.6rem;
-  border: 1px solid $border-light;
-  &:has(input:checked) { border-color: $brand-start; background: #eef0ff; }
-}
-
-.share-label-input {
-  width: 100%; padding: 0.45rem 0.7rem; border: 1px solid $border-light;
-  border-radius: $radius-md; font-size: 0.9rem; font-family: inherit;
-  margin-bottom: 0.75rem; box-sizing: border-box;
-  &:focus { outline: none; border-color: $border-focus; }
-}
-
-.share-create-btn { width: 100%; }
-
-.modal-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 0.75rem;
-  margin-top: 1.5rem;
-}
-
-.btn-modal-cancel {
-  background: none;
-  border: 1px solid $border-light;
-  border-radius: $radius-md;
-  padding: 0.5rem 1rem;
-  font-size: 0.9rem;
-  cursor: pointer;
-  color: $text-secondary;
-  &:hover { background: $surface-input; }
-}
-
-.btn-primary {
-  background: $brand-gradient;
-  border: none;
-  color: #fff;
-  border-radius: $radius-md;
-  padding: 0.6rem 1.25rem;
-  font-size: 0.9rem;
+.share__title {
+  font-size: 15px;
   font-weight: 600;
-  cursor: pointer;
-  &:hover { opacity: 0.9; }
-  &:disabled { opacity: 0.4; cursor: not-allowed; }
+}
+
+.share__note {
+  margin-top: -6px;
+  font-size: 14px;
+  color: var(--ink-2);
+}
+
+.share__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.share__url {
+  flex: 1;
+  min-width: 0;
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+// Same box for "Copiar" and "Copiado".
+.share__copy {
+  min-width: 112px;
+}
+
+.share__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.share__meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  font-size: 14px;
+}
+
+.share__cats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  color: var(--ink-2);
+  font-size: 13px;
+}
+
+.share__modes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.share__pick {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }

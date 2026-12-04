@@ -1,196 +1,148 @@
 <div class="page">
-  <header class="topbar">
-    <div class="brand">📸 PhotoSwipe</div>
-    <div class="actions">
-      <span class="user-email">{{ authService.currentUser()?.email }}</span>
-      <button class="btn-ghost" (click)="logout()">Sign Out</button>
-    </div>
-  </header>
+  <app-topbar>
+    <button type="button" class="btn btn--primary" (click)="openCreate()" aria-label="Novo álbum">
+      <app-icon name="plus" /><span class="btn__label--wide">Novo álbum</span>
+    </button>
+  </app-topbar>
 
   <main class="container">
-    <h2>Your Albums</h2>
-    <div class="toolbar">
-      <div class="search-bar">
-        <input [(ngModel)]="searchQuery" placeholder="Search albums…" class="search-input" />
-        <select [(ngModel)]="searchLang" class="search-lang-select">
-          @for (lang of supportedLangs; track lang.code) {
-            <option [value]="lang.code">{{ lang.label }}</option>
-          }
-        </select>
-      </div>
-      <button class="btn-primary" (click)="openCreateModal()">+ New Album</button>
+    <div class="head">
+      <h2 class="display head__title">Álbuns</h2>
+      @if (albums().length > 4) {
+        <label class="search">
+          <span class="sr-only">Procurar álbuns</span>
+          <span class="search__icon"><app-icon name="search" /></span>
+          <input class="input" type="search" placeholder="Procurar pelo nome" [ngModel]="searchQuery()" (ngModelChange)="searchQuery.set($event)" />
+        </label>
+      }
     </div>
-    @if (albums().length === 0) {
-      <div class="empty">No albums yet — create one above!</div>
-    } @else if (filteredAlbums.length === 0) {
-      <div class="empty">No albums match your search.</div>
+
+    @if (loading()) {
+      <div class="state"><div class="spinner"></div></div>
+    } @else if (albums().length === 0) {
+      <div class="state">
+        <p class="state__title">Ainda não há álbuns</p>
+        <p class="state__text">Cria um álbum, carrega as fotos e depois classifica-as para decidir o que os convidados veem.</p>
+        <button type="button" class="btn btn--primary" (click)="openCreate()"><app-icon name="plus" /> Novo álbum</button>
+      </div>
+    } @else if (filteredAlbums().length === 0) {
+      <div class="state"><p class="state__text">Nenhum álbum tem «{{ searchQuery() }}» no nome.</p></div>
     } @else {
-      <div class="album-grid">
-        @for (album of filteredAlbums; track album.id) {
-          <div class="album-card" (click)="goAlbum(album)">
-            <div class="album-cover">
-              @if (covers()[album.id!]?.url) {
-                <img [src]="covers()[album.id!]!.url | cloudinary: 'thumb'" [alt]="album.name" />
+      <ul class="albums">
+        @for (album of filteredAlbums(); track album.id) {
+          <li class="album">
+            <a class="album__cover" [routerLink]="['/album', album.id]" [attr.aria-label]="'Abrir ' + album.name">
+              @if (covers()[album.id!]?.url; as url) {
+                <img [src]="url | cloudinary: 'thumb'" alt="" loading="lazy" />
               } @else {
-                <div class="no-cover">
-                  <span>📭</span>
-                  <p>No photos yet.<br />Someone's been slacking!</p>
-                </div>
+                <span class="album__empty"><app-icon name="image" /> Sem fotos</span>
               }
-            </div>
-            <div class="album-info">
-              @if (renamingId() === album.id) {
-                <div class="rename-row" (click)="$event.stopPropagation()">
-                  <div class="lang-inputs">
-                    @for (lang of supportedLangs; track lang.code) {
-                      <div class="lang-input-row">
-                        <span class="lang-label">{{ lang.label }}</span>
-                        <input
-                          class="rename-input"
-                          [(ngModel)]="renameValues[lang.code]"
-                          (keyup.enter)="confirmRename(album, $event)"
-                          (keyup.escape)="cancelRename($event)"
-                        />
-                      </div>
-                    }
-                  </div>
-                  <div class="rename-actions">
-                    <button class="btn-icon ok" (click)="confirmRename(album, $event)" title="Save">
-                      ✓
-                    </button>
-                    <button class="btn-icon cancel" (click)="cancelRename($event)" title="Cancel">
-                      ✕
-                    </button>
-                  </div>
-                </div>
+            </a>
+
+            <div class="album__body">
+              <div class="album__title-row">
+                <h3 class="display album__name">
+                  <a [routerLink]="['/album', album.id]">{{ album.name }}</a>
+                </h3>
+                <app-menu icon="more" ariaLabel="Mais opções" triggerClass="btn btn--quiet btn--icon">
+                  <button type="button" class="menu-item" (click)="openCategories(album)">
+                    <app-icon name="tag" /> Categorias
+                  </button>
+                  <button type="button" class="menu-item" (click)="openRename(album)">
+                    <app-icon name="pencil" /> Mudar o nome
+                  </button>
+                  <button type="button" class="menu-item" (click)="toggleFaceRecognition(album)">
+                    <app-icon [name]="album.faceRecognitionDisabled ? 'face' : 'face-off'" />
+                    {{ album.faceRecognitionDisabled ? 'Ligar reconhecimento de caras' : 'Desligar reconhecimento de caras' }}
+                  </button>
+                  <div class="menu-sep"></div>
+                  <button type="button" class="menu-item menu-item--danger" (click)="deleteAlbum(album)">
+                    <app-icon name="trash" /> Apagar álbum
+                  </button>
+                </app-menu>
+              </div>
+
+              @if (album.categories?.length) {
+                <ul class="album__cats" aria-label="Categorias">
+                  @for (cat of album.categories; track cat.id) {
+                    <li [class.is-hidden]="cat.hidden" [title]="cat.hidden ? 'Escondida dos convidados' : 'Visível para os convidados'">
+                      <span aria-hidden="true">{{ cat.emoji }}</span> {{ cat.label }}
+                    </li>
+                  }
+                </ul>
               } @else {
-                <div class="album-name-row">
-                  <div class="album-name">{{ album.name }}</div>
-                  <div class="album-meta-actions" (click)="$event.stopPropagation()">
-                    <button
-                      class="btn-icon edit"
-                      (click)="startRename(album, $event)"
-                      title="Rename"
-                    >
-                      ✏️
-                    </button>
-                    <button
-                      class="btn-icon del"
-                      (click)="deleteAlbum(album, $event)"
-                      title="Delete"
-                    >
-                      🗑️
-                    </button>
-                  </div>
-                </div>
+                <button type="button" class="album__hint" (click)="openCategories(album)">
+                  Define as categorias para começar a classificar.
+                </button>
               }
-              <div class="album-actions" (click)="$event.stopPropagation()">
-                <button class="btn-sm" (click)="goUpload(album)">Upload</button>
-                <button class="btn-sm accent" (click)="goSwipe(album)">Swipe</button>
-                <button class="btn-sm" (click)="openCategoryModal(album, $event)">
-                  🏷️ Categories
+
+              <div class="album__actions">
+                <button type="button" class="btn btn--primary" (click)="goSwipe(album)">
+                  <app-icon name="sort" /> Classificar
                 </button>
-                <button class="btn-sm ghost" (click)="openShareModal(album, $event)">
-                  Share Link
-                </button>
-                <button
-                  class="btn-sm"
-                  [class.active]="album.faceRecognitionDisabled"
-                  (click)="toggleFaceRecognition(album, $event)"
-                  [title]="
-                    album.faceRecognitionDisabled
-                      ? 'Face recognition disabled — click to enable'
-                      : 'Face recognition enabled — click to disable'
-                  "
-                >
-                  {{ album.faceRecognitionDisabled ? '🚫 Faces Off' : '🔍 Faces On' }}
-                </button>
+                <a class="btn" [routerLink]="['/upload', album.id]"><app-icon name="upload" /> Carregar</a>
+                <button type="button" class="btn" (click)="shareAlbum.set(album)"><app-icon name="link" /> Partilhar</button>
               </div>
             </div>
-          </div>
+          </li>
         }
-      </div>
+      </ul>
     }
   </main>
 
-  <!-- Create Album Modal -->
-  @if (createModalOpen()) {
-    <div class="modal-backdrop" (click)="closeCreateModal()">
-      <div class="modal" (click)="$event.stopPropagation()">
-        <h3>New Album</h3>
-        <form #createForm="ngForm" (ngSubmit)="submitCreateAlbum(createForm)" novalidate>
-          <div class="lang-inputs">
-            @for (lang of supportedLangs; track lang.code) {
-              <div class="lang-input-row">
-                <label class="lang-label" [for]="'new-' + lang.code">{{ lang.label }}</label>
-                <div class="input-wrap">
-                  <input
-                    [id]="'new-' + lang.code"
-                    [name]="'name-' + lang.code"
-                    [(ngModel)]="newAlbumNames[lang.code]"
-                    required
-                    #field="ngModel"
-                    [class.input-invalid]="field.invalid && field.touched"
-                  />
-                  @if (field.invalid && field.touched) {
-                    <span class="field-error">Required</span>
-                  }
-                </div>
-              </div>
-            }
-          </div>
-          <div class="modal-actions">
-            <button type="button" class="btn-modal-cancel" (click)="closeCreateModal()">
-              Cancel
-            </button>
-            <button type="submit" class="btn-primary" [disabled]="createForm.invalid">
-              Create Album
-            </button>
-          </div>
-        </form>
+  @if (nameDialog(); as d) {
+    <app-dialog #dlg [heading]="d.mode === 'create' ? 'Novo álbum' : 'Mudar o nome'" (closed)="nameDialog.set(null)">
+      <form id="name-form" #f="ngForm" class="names" (ngSubmit)="saveNames(f, dlg)" novalidate>
+        <p class="dialog__lede">O nome aparece no topo da galeria dos convidados, na língua que escolherem.</p>
+        @for (lang of supportedLangs; track lang.code; let first = $first) {
+          <label class="field">
+            <span class="field__label">{{ lang.label }}</span>
+            <input
+              class="input"
+              [name]="'name-' + lang.code"
+              [(ngModel)]="names[lang.code]"
+              required
+              #field="ngModel"
+              [attr.aria-invalid]="field.invalid && field.touched"
+              [attr.autofocus]="first ? '' : null"
+            />
+            <span class="field__msg">{{ field.invalid && field.touched ? 'Escreve um nome.' : '' }}</span>
+          </label>
+        }
+      </form>
+      <div dialog-foot class="dialog__foot">
+        <button type="button" class="btn" (click)="dlg.close()">Cancelar</button>
+        <button type="submit" form="name-form" class="btn btn--primary">
+          {{ d.mode === 'create' ? 'Criar álbum' : 'Guardar nome' }}
+        </button>
       </div>
-    </div>
+    </app-dialog>
   }
 
-  <!-- Category Modal -->
-  @if (categoryModalAlbum()) {
-    <div class="modal-backdrop" (click)="closeCategoryModal()">
-      <div class="modal" (click)="$event.stopPropagation()">
-        <h3>🏷️ Categories — {{ categoryModalAlbum()!.name }}</h3>
-        <p class="modal-sub">
-          Define up to 4 categories. In the Swipe view, press <kbd>1</kbd> <kbd>2</kbd>
-          <kbd>3</kbd> <kbd>4</kbd> to assign them to the current photo. Guests only see photos
-          that have at least one category not marked as hidden.
-        </p>
-        <div class="cat-slots">
-          @for (slot of categorySlots; track $index) {
-            <div class="cat-slot">
-              <span class="cat-slot-key">{{ $index + 1 }}</span>
-              <input
-                class="cat-emoji-input"
-                [(ngModel)]="slot.emoji"
-                placeholder="😀"
-                maxlength="2"
-              />
-              <input class="cat-label-input" [(ngModel)]="slot.label" placeholder="Category name" />
-              <label class="cat-hidden-toggle" title="Hide photos in this category from guests">
-                <input type="checkbox" [(ngModel)]="slot.hidden" /> 🙈 Hidden
-              </label>
-            </div>
-          }
-        </div>
-        <div class="modal-actions">
-          <button type="button" class="btn-modal-cancel" (click)="closeCategoryModal()">
-            Cancel
-          </button>
-          <button type="button" class="btn-primary" (click)="saveCategories()">
-            Save Categories
-          </button>
-        </div>
+  @if (categoryAlbum(); as album) {
+    <app-dialog #cdlg heading="Categorias" (closed)="categoryAlbum.set(null)">
+      <p class="dialog__lede">
+        Ao classificar, as teclas 1 a 4 põem ou tiram a categoria da foto. Os convidados veem as fotos
+        que têm pelo menos uma categoria não escondida.
+      </p>
+      <div class="cats">
+        @for (slot of categorySlots; track slot.id; let i = $index) {
+          <div class="cats__row">
+            <kbd>{{ i + 1 }}</kbd>
+            <input class="input cats__emoji" [(ngModel)]="slot.emoji" [attr.aria-label]="'Emoji da categoria ' + (i + 1)" maxlength="4" />
+            <input class="input" [(ngModel)]="slot.label" [attr.aria-label]="'Nome da categoria ' + (i + 1)" placeholder="Sem categoria nesta tecla" />
+            <label class="check" title="Os convidados não veem fotos que só tenham esta categoria">
+              <input type="checkbox" [(ngModel)]="slot.hidden" /> Esconder
+            </label>
+          </div>
+        }
       </div>
-    </div>
+      <div dialog-foot class="dialog__foot">
+        <button type="button" class="btn" (click)="cdlg.close()">Cancelar</button>
+        <button type="button" class="btn btn--primary" (click)="saveCategories(cdlg)">Guardar categorias</button>
+      </div>
+    </app-dialog>
   }
 
-  <!-- Share Link Modal -->
-  <app-share-link-modal [album]="shareLinkModalAlbum()" (closed)="closeShareModal()" />
+  <app-share-link-modal [album]="shareAlbum()" (closed)="shareAlbum.set(null)" />
 </div>

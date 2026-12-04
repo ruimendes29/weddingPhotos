@@ -1,12 +1,13 @@
 import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { CommonModule } from '@angular/common';
-import { ActivatedRoute, Router, RouterModule } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { take } from 'rxjs/operators';
 import JSZip from 'jszip';
 import { PhotoService, Photo, Album } from '../../core/services/photo.service';
 import { PersonService } from '../../core/services/person.service';
 import { FaceRecognitionService } from '../../core/services/face-recognition.service';
+import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 
 interface UploadItem {
   file: File;
@@ -18,7 +19,7 @@ interface UploadItem {
 @Component({
   selector: 'app-upload',
   standalone: true,
-  imports: [CommonModule, RouterModule],
+  imports: [RouterLink, TopbarComponent, IconComponent],
   templateUrl: './upload.component.html',
   styleUrl: './upload.component.scss',
 })
@@ -27,7 +28,6 @@ export class UploadComponent implements OnInit {
   private personService = inject(PersonService);
   private faceService = inject(FaceRecognitionService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
 
   albumId = '';
   private album: Album | null = null;
@@ -299,12 +299,12 @@ export class UploadComponent implements OnInit {
     return this.items().filter((i) => i.status === 'done').length;
   }
 
-  goSwipe() {
-    this.router.navigate(['/swipe', this.albumId]);
+  pendingCount() {
+    return this.items().filter((i) => i.status === 'pending').length;
   }
 
-  back() {
-    this.router.navigate(['/dashboard']);
+  errorCount() {
+    return this.items().filter((i) => i.status === 'error').length;
   }
 
   private processUploadedPhotoInBackground(photo: Photo): void {

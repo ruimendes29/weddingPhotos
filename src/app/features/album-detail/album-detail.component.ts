@@ -9,23 +9,33 @@ import {
   ElementRef,
   viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { CloudinaryPipe } from '../../shared/pipes/cloudinary.pipe';
 import { LightboxImageComponent } from '../../shared/components/lightbox-image/lightbox-image.component';
 import { cloudinaryUrl } from '../../shared/utils/cloudinary.util';
 import { preloadImage } from '../../shared/utils/preload.util';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { PhotoService, Photo, Album, AlbumCategory } from '../../core/services/photo.service';
 import { PersonService, Person } from '../../core/services/person.service';
 import { bindLightboxKeys } from '../../shared/utils/lightbox-keys.util';
 import { ShareLinkModalComponent } from '../../shared/components/share-link-modal/share-link-modal.component';
+import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { MenuComponent } from '../../shared/components/menu/menu.component';
 
 type Filter = 'all' | 'categorized' | 'uncategorized';
 
 @Component({
   selector: 'app-album-detail',
   standalone: true,
-  imports: [CommonModule, CloudinaryPipe, LightboxImageComponent, ShareLinkModalComponent],
+  imports: [
+    CloudinaryPipe,
+    RouterLink,
+    LightboxImageComponent,
+    ShareLinkModalComponent,
+    TopbarComponent,
+    IconComponent,
+    MenuComponent,
+  ],
   templateUrl: './album-detail.component.html',
   styleUrl: './album-detail.component.scss',
 })
@@ -54,11 +64,9 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
   categoryFilter = signal<Set<string>>(new Set());
   categoryFilterMode = signal<'include' | 'exclude'>('include');
   categoryFilterOperator = signal<'any' | 'all'>('any');
-  categoryDropdownOpen = signal(false);
 
   // ── Person filter ─────────────────────────────────────────────────────────
   personFilter = signal<Set<string>>(new Set());
-  personDropdownOpen = signal(false);
 
   togglePersonFilter(personId: string) {
     const s = new Set(this.personFilter());
@@ -68,10 +76,6 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
 
   clearPersonFilter() {
     this.personFilter.set(new Set());
-  }
-
-  togglePersonDropdown() {
-    this.personDropdownOpen.update((v) => !v);
   }
 
   get albumCategories(): AlbumCategory[] {
@@ -138,16 +142,15 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
     this.categoryFilterMode.update((m) => (m === 'include' ? 'exclude' : 'include'));
   }
 
-  toggleCategoryFilterOperator() {
-    this.categoryFilterOperator.update((op) => (op === 'any' ? 'all' : 'any'));
-  }
-
-  toggleCategoryDropdown() {
-    this.categoryDropdownOpen.update((v) => !v);
-  }
-
   clearCategoryFilter() {
     this.categoryFilter.set(new Set());
+  }
+
+  hasFilters = computed(() => this.categoryFilter().size > 0 || this.personFilter().size > 0);
+
+  clearFilters() {
+    this.clearCategoryFilter();
+    this.clearPersonFilter();
   }
 
   categorizedCount = computed(() => this.photos().filter((p) => p.categories?.length).length);
@@ -447,7 +450,7 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
       next: () => this.savingBulk.set(false),
       error: (err) => {
         console.error('[bulk categories] failed:', err);
-        alert('Could not save categories — please try again.');
+        alert('Não foi possível guardar as categorias. Tenta outra vez.');
         this.savingBulk.set(false);
       },
     });
@@ -466,7 +469,7 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
       next: () => this.savingBulk.set(false),
       error: (err) => {
         console.error('[bulk categories] failed:', err);
-        alert('Could not save categories — please try again.');
+        alert('Não foi possível guardar as categorias. Tenta outra vez.');
         this.savingBulk.set(false);
       },
     });
@@ -508,14 +511,7 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
     this.preloadNeighbours(idx);
   }
 
-  back() {
-    this.router.navigate(['/dashboard']);
-  }
-
-  goUpload() {
-    const albumId = this.route.snapshot.paramMap.get('albumId')!;
-    this.router.navigate(['/upload', albumId]);
-  }
+  albumId = this.route.snapshot.paramMap.get('albumId')!;
 
   goSwipe() {
     const albumId = this.route.snapshot.paramMap.get('albumId')!;
@@ -532,26 +528,13 @@ export class AlbumDetailComponent implements OnInit, OnDestroy {
     this.router.navigate(['/swipe', albumId], { queryParams: { startAt: photo.id } });
   }
 
-  goPeople() {
-    const albumId = this.route.snapshot.paramMap.get('albumId')!;
-    this.router.navigate(['/people', albumId]);
-  }
-
   // ── Share link modal ───────────────────────────────────────────────────────
 
   shareLinkModalAlbum = signal<Album | null>(null);
   clearingFaces = signal(false);
 
-  openShareModal() {
-    this.shareLinkModalAlbum.set(this.album());
-  }
-
-  closeShareModal() {
-    this.shareLinkModalAlbum.set(null);
-  }
-
   clearAllFaces() {
-    if (!confirm('Remove all face tags from every photo in this album? This cannot be undone.'))
+    if (!confirm('Tirar as etiquetas de caras de todas as fotos deste álbum? Não é possível desfazer.'))
       return;
     const albumId = this.route.snapshot.paramMap.get('albumId')!;
     this.clearingFaces.set(true);

@@ -1,148 +1,155 @@
-<div class="page">
+<div class="page gallery" [attr.lang]="lang()">
+  <div class="langs seg seg--sm" role="group" [attr.aria-label]="t.language">
+    @for (l of langs; track l.code) {
+      <button type="button" [attr.aria-pressed]="lang() === l.code" [attr.lang]="l.code" [title]="l.label" (click)="setLang(l.code)">
+        {{ l.code.toUpperCase() }}
+      </button>
+    }
+  </div>
+
   @if (loading()) {
-    <div class="center-state">
-      <div class="spinner"></div>
-      <p>{{ t.loading }}</p>
-    </div>
+    <div class="state gallery__state"><div class="spinner"></div><p>{{ t.loading }}</p></div>
   } @else if (!album()) {
-    <div class="center-state">
-      <h2>{{ t.notFound }}</h2>
-      <p>{{ t.invalidLink }}</p>
+    <div class="state gallery__state">
+      <p class="state__title">{{ t.notFound }}</p>
+      <p class="state__text">{{ t.invalidLink }}</p>
     </div>
   } @else {
-    <header class="gallery-header">
-      <div class="header-inner">
-
-        <div class="lang-switcher">
-          <button
-            class="lang-btn"
-            [class.lang-btn--active]="lang() === 'pt'"
-            (click)="setLang('pt')"
-            title="Português">
-            🇵🇹
-          </button>
-          <button
-            class="lang-btn"
-            [class.lang-btn--active]="lang() === 'en'"
-            (click)="setLang('en')"
-            title="English">
-            🇬🇧
-          </button>
-        </div>
-        <div class="header-row">
-          <div class="header-content">
-            <h1>📸 {{ albumName }}</h1>
-            <p>{{ t.photoCount(photos().length) }}</p>
-          </div>
-
-          @if (photos().length > 0) {
-            <div class="dl-btn-group">
-              <button class="btn-dl btn-dl--all" (click)="downloadAllPhotos()" [disabled]="downloadingAll() || downloading()">
-                @if (downloadingAll()) { {{ t.downloadingAll }} } @else { {{ t.downloadAllPhotos }} }
-              </button>
-              @if (favorites().size > 0) {
-                <button class="btn-dl btn-dl--favs" (click)="downloadAllFavorites()" [disabled]="downloading() || downloadingAll()">
-                  @if (downloading()) { {{ t.downloading }} } @else { {{ t.downloadFavs(favorites().size) }} }
-                </button>
-              }
-            </div>
-          }
-        </div>
-      </div>
+    <header class="hero">
+      <h1 class="hero__title">{{ albumName }}</h1>
+      <p class="hero__meta">{{ t.photoCount(photos().length) }}. {{ t.favNote }}</p>
     </header>
 
-    <div class="filter-bar">
-      <div class="filter-bar-inner">
-        <button class="filter-btn" [class.filter-btn--active]="filterMode() === 'all'" (click)="setFilter('all')">
-          {{ t.filterAll }}
-        </button>
-        <button class="filter-btn filter-btn--favs" [class.filter-btn--active]="filterMode() === 'favorites'" (click)="setFilter('favorites')">
-          ❤️ {{ t.filterFavs }}
-        </button>
-        <button class="filter-btn filter-btn--non-favs" [class.filter-btn--active]="filterMode() === 'non-favorites'" (click)="setFilter('non-favorites')">
-          🤍 {{ t.filterNonFavs }}
-        </button>
-      </div>
-    </div>
-
     @if (photos().length === 0) {
-      <div class="center-state muted">
-        <span style="font-size:3rem">🖼️</span>
-        <p>{{ t.noPhotos }}</p>
-      </div>
-    } @else if (filteredPhotos().length === 0) {
-      <div class="center-state muted">
-        <span style="font-size:3rem">🔍</span>
-        <p>{{ t.noPhotosFiltered }}</p>
-      </div>
+      <div class="state"><p class="state__text">{{ t.noPhotos }}</p></div>
     } @else {
-      <div class="gallery-grid">
-        @for (photo of visiblePhotos(); track photo.id) {
-          <div class="photo-tile" (click)="openLightbox(photo)">
-            <img [src]="photo.url | cloudinary: 'thumb'" [alt]="photo.name" loading="lazy" decoding="async" />
-            <button
-              class="fav-btn"
-              [class.fav-btn--active]="isFavorite(photo.id!)"
-              (click)="toggleFavorite(photo, $event)"
-              [title]="t.favTitle">
-              {{ isFavorite(photo.id!) ? '❤️' : '🤍' }}
+      <div class="bar">
+        <div class="bar__inner">
+          <div class="seg" role="group" [attr.aria-label]="t.show">
+            <button type="button" [attr.aria-pressed]="filterMode() === 'all'" (click)="setFilter('all')">
+              {{ t.filterAll }} <span class="count">{{ photos().length }}</span>
+            </button>
+            <button type="button" [attr.aria-pressed]="filterMode() === 'favorites'" (click)="setFilter('favorites')">
+              <app-icon name="heart" /> {{ t.filterFavs }} <span class="count">{{ favoritePhotos.length }}</span>
+            </button>
+            <button type="button" [attr.aria-pressed]="filterMode() === 'non-favorites'" (click)="setFilter('non-favorites')">
+              {{ t.filterNonFavs }} <span class="count">{{ nonFavoriteCount() }}</span>
             </button>
           </div>
-        }
-      </div>
-      @if (visiblePhotos().length < filteredPhotos().length) {
-        <div #sentinel style="height: 1px"></div>
-      }
-    }
 
-    <!-- Lightbox -->
-    @if (lightboxPhoto()) {
-      <div class="lightbox" (click)="closeLightbox()"
-           (touchstart)="onTouchStart($event)"
-           (touchend)="onTouchEnd($event)">
-        <button class="lb-close" (click)="closeLightbox()">✕</button>
-
-        <div class="lb-toolbar" (click)="$event.stopPropagation()">
-          <button
-            class="fav-btn fav-btn--lg"
-            [class.fav-btn--active]="isFavorite(lightboxPhoto()!.id!)"
-            (click)="toggleFavorite(lightboxPhoto()!)"
-            [title]="t.favTitleKey">
-            {{ isFavorite(lightboxPhoto()!.id!) ? '❤️' : '🤍' }}
-          </button>
-          <button class="lb-dl-btn" (click)="requestDownload(lightboxPhoto()!, $event)" [title]="t.dlTitle">⬇</button>
-        </div>
-
-        <app-lightbox-image [src]="lightboxPhoto()!.url | cloudinary: 'large'" [alt]="lightboxPhoto()!.name" />
-
-        <div class="lb-nav-bar" (click)="$event.stopPropagation()">
-          <button class="lb-prev" (click)="prevPhoto($event)" [disabled]="lightboxIndex() === 0">‹</button>
-          <div class="lb-counter">{{ lightboxIndex() + 1 }} / {{ filteredPhotos().length }}</div>
-          <button class="lb-next" (click)="nextPhoto($event)" [disabled]="lightboxIndex() === filteredPhotos().length - 1">›</button>
-        </div>
-      </div>
-    }
-
-    <!-- Download confirmation modal -->
-    @if (downloadPending()) {
-      <div class="modal-backdrop" (click)="cancelDownload()">
-        <div class="download-modal" (click)="$event.stopPropagation()">
-          <h3>{{ t.modalTitle }}</h3>
-          <p>{{ t.modalBody }}</p>
-          <img class="modal-preview" [src]="downloadPending()!.url | cloudinary: 'large'" [alt]="downloadPending()!.name" />
-          <div class="modal-actions">
-            <button class="btn-primary" (click)="confirmDownloadSingle()">{{ t.downloadSingle }}</button>
+          <div class="bar__dl">
             @if (favoritePhotos.length > 0) {
-              <button class="btn-favs" (click)="downloadAllFavorites()">
+              <button type="button" class="btn btn--primary" (click)="downloadAllFavorites()" [disabled]="downloading() || downloadingAll()" [attr.aria-busy]="downloading()">
+                @if (downloading()) {
+                  <span class="spinner spinner--sm" aria-hidden="true"></span>
+                } @else {
+                  <app-icon name="heart" />
+                }
                 {{ t.downloadFavs(favoritePhotos.length) }}
               </button>
             }
-            <button class="btn-keep" (click)="cancelDownload()">{{ t.keepFavouring }}</button>
-            <button class="btn-cancel" (click)="cancelDownload()">{{ t.cancel }}</button>
+            <button type="button" class="btn" (click)="downloadAllPhotos()" [disabled]="downloadingAll() || downloading()" [attr.aria-busy]="downloadingAll()">
+              @if (downloadingAll()) {
+                <span class="spinner spinner--sm" aria-hidden="true"></span>
+              } @else {
+                <app-icon name="download" />
+              }
+              {{ t.downloadAllPhotos }}
+            </button>
           </div>
-          <p class="modal-hint">{{ t.tipBefore }} <kbd>F</kbd> {{ t.tipAfter }}</p>
         </div>
       </div>
+
+      <main class="gallery__main">
+        @if (filteredPhotos().length === 0) {
+          <div class="state">
+            <p class="state__text">{{ filterMode() === 'favorites' ? t.noFavs : t.noNonFavs }}</p>
+            <button type="button" class="btn" (click)="setFilter('all')">{{ t.filterAll }}</button>
+          </div>
+        } @else {
+          <ul class="grid">
+            @for (photo of visiblePhotos(); track photo.id) {
+              <li class="tile">
+                <button type="button" class="tile__hit" [attr.aria-label]="t.open + ' ' + photo.name" (click)="openLightbox(photo)">
+                  <img [src]="photo.url | cloudinary: 'thumb'" alt="" loading="lazy" decoding="async" />
+                </button>
+                <button
+                  type="button"
+                  class="heart"
+                  [attr.aria-pressed]="isFavorite(photo.id!)"
+                  [attr.aria-label]="isFavorite(photo.id!) ? t.favRemove : t.favAdd"
+                  (click)="toggleFavorite(photo, $event)"
+                >
+                  <app-icon name="heart" />
+                </button>
+              </li>
+            }
+          </ul>
+          @if (visiblePhotos().length < filteredPhotos().length) {
+            <div #sentinel class="sentinel"></div>
+          }
+        }
+      </main>
+    }
+
+    @if (lightboxPhoto(); as photo) {
+      <div
+        class="lightbox theme-dark"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-label]="photo.name"
+        (click)="closeLightbox()"
+        (touchstart)="onTouchStart($event)"
+        (touchend)="onTouchEnd($event)"
+      >
+        <div class="lightbox__top" (click)="$event.stopPropagation()">
+          <button
+            type="button"
+            class="btn lb-fav"
+            [attr.aria-pressed]="isFavorite(photo.id!)"
+            [attr.aria-label]="isFavorite(photo.id!) ? t.favRemove : t.favAdd"
+            [title]="t.tipBefore + ' F ' + t.tipAfter"
+            (click)="toggleFavorite(photo)"
+          >
+            <app-icon name="heart" /><span class="btn__label--wide">{{ t.favorite }}</span>
+          </button>
+          <button type="button" class="btn btn--icon" [attr.aria-label]="t.dlTitle" [title]="t.dlTitle" (click)="requestDownload(photo, $event)">
+            <app-icon name="download" />
+          </button>
+          <button type="button" class="btn btn--icon" [attr.aria-label]="t.close" (click)="closeLightbox()">
+            <app-icon name="x" />
+          </button>
+        </div>
+        <app-lightbox-image [src]="photo.url | cloudinary: 'large'" [alt]="photo.name" />
+        <div class="lightbox__bottom" (click)="$event.stopPropagation()">
+          <button type="button" class="btn btn--icon" [attr.aria-label]="t.prev" (click)="prevPhoto($event)" [disabled]="lightboxIndex() === 0">
+            <app-icon name="chevron-left" />
+          </button>
+          <span class="lightbox__count">{{ lightboxIndex() + 1 }} / {{ filteredPhotos().length }}</span>
+          <button type="button" class="btn btn--icon" [attr.aria-label]="t.next" (click)="nextPhoto($event)" [disabled]="lightboxIndex() === filteredPhotos().length - 1">
+            <app-icon name="chevron-right" />
+          </button>
+        </div>
+      </div>
+    }
+
+    @if (downloadPending(); as photo) {
+      <app-dialog #dlg [heading]="t.modalTitle" [closeLabel]="t.close" (closed)="cancelDownload()">
+        <img class="dl__preview" [src]="photo.url | cloudinary: 'large'" [alt]="photo.name" />
+        <p class="dialog__lede">{{ t.modalBody }}</p>
+        <p class="dl__tip">{{ t.tipBefore }} <kbd>F</kbd> {{ t.tipAfter }}</p>
+        <div dialog-foot class="dialog__foot">
+          <button type="button" class="btn btn--quiet" (click)="dlg.close()">{{ t.keepBrowsing }}</button>
+          @if (favoritePhotos.length > 0) {
+            <button type="button" class="btn" (click)="downloadAllFavorites()">
+              <app-icon name="heart" /> {{ t.downloadFavs(favoritePhotos.length) }}
+            </button>
+          }
+          <button type="button" class="btn btn--primary" (click)="confirmDownloadSingle()">
+            <app-icon name="download" /> {{ t.downloadSingle }}
+          </button>
+        </div>
+      </app-dialog>
     }
   }
 </div>

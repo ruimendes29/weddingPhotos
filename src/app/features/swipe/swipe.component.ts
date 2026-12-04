@@ -1,8 +1,7 @@
 import { Component, inject, signal, OnInit, OnDestroy } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { CloudinaryPipe } from '../../shared/pipes/cloudinary.pipe';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { firstValueFrom } from 'rxjs';
 import {
   PhotoService,
@@ -13,6 +12,8 @@ import {
 } from '../../core/services/photo.service';
 import { PersonService, Person } from '../../core/services/person.service';
 import { FaceRecognitionService } from '../../core/services/face-recognition.service';
+import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 
 interface SwipeFaceBox {
   cssLeft: number;
@@ -37,7 +38,7 @@ interface SwipeFaceBox {
 @Component({
   selector: 'app-swipe',
   standalone: true,
-  imports: [CommonModule, CloudinaryPipe, FormsModule],
+  imports: [CloudinaryPipe, FormsModule, RouterLink, TopbarComponent, IconComponent],
   templateUrl: './swipe.component.html',
   styleUrl: './swipe.component.scss',
 })
@@ -46,7 +47,6 @@ export class SwipeComponent implements OnInit, OnDestroy {
   private personService = inject(PersonService);
   private faceService = inject(FaceRecognitionService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
 
   albumId = '';
   album = signal<Album | null>(null);
@@ -154,6 +154,12 @@ export class SwipeComponent implements OnInit, OnDestroy {
 
   currentPhoto(): Photo | undefined {
     return this.photos()[this.currentIndex()];
+  }
+
+  /** Share of the deck already passed, for the progress bar. */
+  progress(): number {
+    const n = this.photos().length;
+    return n ? ((this.finished() ? n : this.currentIndex()) / n) * 100 : 0;
   }
 
   categorizedCount(): number {
@@ -328,7 +334,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
   async scanAllPhotos() {
     const persons = this.persons();
     if (persons.every((p) => p.descriptors.length === 0)) {
-      alert('No face references yet — tag some faces while swiping first.');
+      alert('Ainda não há caras de referência. Identifica algumas pessoas enquanto classificas.');
       return;
     }
     this.scanning.set(true);
@@ -350,14 +356,6 @@ export class SwipeComponent implements OnInit, OnDestroy {
       }
     }
     this.scanning.set(false);
-  }
-
-  goUpload() {
-    this.router.navigate(['/upload', this.albumId]);
-  }
-
-  back() {
-    this.router.navigate(['/dashboard']);
   }
 
   // ── Face detection ─────────────────────────────────────────────────────────
@@ -637,7 +635,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       }
     } catch (err) {
       console.error('[tagFace] failed:', err);
-      this.tagError.set('Could not save tag — check console for details.');
+      this.tagError.set('Não foi possível guardar o nome desta cara. Tenta outra vez.');
       setTimeout(() => this.tagError.set(null), 5000);
     } finally {
       if (!face.saved) face.saving = false;

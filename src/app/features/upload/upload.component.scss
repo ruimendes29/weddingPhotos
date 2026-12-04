@@ -1,91 +1,178 @@
-@use '../../../styles/palette' as *;
-@use '../../../styles/variables' as *;
-@use '../../../styles/buttons';
-@use '../../../styles/topbar';
+// Drop target: one large quiet surface, the only thing on an empty page.
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 48px 20px;
+  border: 1.5px dashed var(--line-strong);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  text-align: center;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s;
 
-// ── Page & topbar theme ────────────────────────────────────────────────────
-.page   { background: $surface-page-light; }
-.topbar { background: $surface-card; padding: 0 1.5rem; height: $topbar-height-lg; }
-.back-btn { color: $brand-start; }
-h2 { margin: 0; font-size: 1.2rem; }
+  --icon: 28px;
+  --icon-color: var(--cobalt);
 
-// Slightly more top margin than default .container
-.container { max-width: 900px; margin: 2rem auto; }
-
-// ── Drop zone ──────────────────────────────────────────────────────────────
-.drop-zone {
-  border: 2.5px dashed #c4c9f0; border-radius: $radius-xl; padding: 3rem;
-  text-align: center; cursor: pointer; transition: all 0.2s; background: $surface-input;
-}
-.drop-zone:hover, .drop-zone.over { border-color: $brand-start; background: #eef0fd; }
-.drop-icon { font-size: 3rem; }
-.drop-zone p { margin: 0.5rem 0; color: $text-secondary; }
-.hint { font-size: 0.8rem; color: $text-placeholder; }
-
-// ── Upload actions ─────────────────────────────────────────────────────────
-.upload-actions { display: flex; gap: 1rem; align-items: center; margin: 1.5rem 0; }
-
-// ── Photo grid ─────────────────────────────────────────────────────────────
-.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 0.75rem; }
-.photo-item { position: relative; border-radius: 10px; overflow: hidden; aspect-ratio: 1; }
-.photo-item img { width: 100%; height: 100%; object-fit: cover; }
-
-.remove-btn {
-  position: absolute; top: 6px; right: 6px;
-  background: $overlay-medium; border: none; color: $text-inverse;
-  width: 28px; height: 28px; border-radius: 50%; cursor: pointer;
-  font-size: 0.8rem; display: flex; align-items: center; justify-content: center;
-  opacity: 0; transition: opacity 0.2s;
-}
-.photo-item:hover .remove-btn { opacity: 1; }
-
-.overlay {
-  position: absolute; inset: 0; display: flex; flex-direction: column;
-  align-items: center; justify-content: center; background: $overlay-subtle;
-}
-.photo-item.pending .overlay { background: transparent; }
-.progress-bar { width: 80%; height: 6px; background: rgba(255, 255, 255, 0.4); border-radius: 3px; margin-bottom: 6px; }
-.fill         { height: 100%; background: $text-inverse; border-radius: 3px; transition: width 0.2s; }
-
-.badge       { padding: 0.3rem 0.7rem; border-radius: $radius-pill; font-size: 0.8rem; font-weight: 700; }
-.badge.done  { background: $success-bar-border; color: $text-inverse; }
-.badge.error { background: $danger-text; color: $text-inverse; }
-
-.retry-btn {
-  margin-top: 0.4rem; padding: 0.3rem 0.75rem;
-  background: $danger-text; border: 1.5px solid rgba(255,255,255,0.5); border-radius: $radius-pill;
-  color: $text-inverse; font-size: 0.75rem; font-weight: 700; cursor: pointer;
-  transition: background 0.15s;
-  &:hover { background: darken(#e53935, 10%); }
+  &:hover,
+  &--over {
+    border-color: var(--cobalt);
+    background: var(--cobalt-soft);
+  }
 }
 
-span { color: $text-inverse; font-size: 0.85rem; font-weight: 600; }
-
-// ── Success bar ────────────────────────────────────────────────────────────
-.success-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  background: $success-bar-bg; border: 1.5px solid $success-bar-border; border-radius: 10px;
-  padding: 1rem 1.5rem; margin-top: 1.5rem; color: $success-bar-text; font-weight: 600;
+.drop__title {
+  font-family: var(--font-display);
+  font-size: 22px;
 }
 
-// Green accent button (success state — overrides shared brand-coloured .btn-sm.accent)
-.btn-sm         { padding: 0.4rem 0.9rem; border: none; }
-.btn-sm.accent  { background: $success-bar-border; color: $text-inverse; font-weight: 600; }
-
-@media (max-width: 600px) {
-  .drop-zone { padding: 2rem 1rem; }
-  .grid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
-  .upload-actions { flex-wrap: wrap; }
-  .container { margin: 1rem auto; }
+.drop__hint {
+  max-width: 56ch;
+  font-size: 14px;
+  color: var(--ink-2);
 }
 
-.dup-notice {
-  display: flex; align-items: center; gap: 0.75rem;
-  margin-top: 1rem; padding: 0.75rem 1rem;
-  background: $surface-input; border: 1px solid $border-light; border-radius: $radius-md;
-  font-size: 0.9rem; color: $text-secondary;
+.upload__notice {
+  margin-top: 16px;
 }
-.dup-dismiss {
-  margin-left: auto; background: none; border: none; cursor: pointer;
-  color: $text-muted; font-size: 1rem;
+
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--gap);
+  margin-top: 24px;
+}
+
+.bar__status {
+  flex: 1;
+  min-width: 200px;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+
+.bar__err {
+  color: var(--danger);
+}
+
+// Same box for "Carregar N" and "A carregar".
+.bar__go {
+  min-width: 148px;
+}
+
+.bar__progress {
+  margin: 12px 0 16px;
+}
+
+.queue {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.item {
+  position: relative;
+  aspect-ratio: 1;
+  overflow: hidden;
+  border-radius: var(--r);
+  background: var(--surface-2);
+
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  &--uploading img,
+  &--pending img {
+    opacity: 0.85;
+  }
+
+  &--error {
+    outline: 2px solid var(--danger);
+    outline-offset: -2px;
+  }
+}
+
+.item__name {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  padding: 6px 36px 14px 8px;
+  overflow: hidden;
+  background: linear-gradient(rgba(16, 20, 30, 0.6), transparent);
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.item__btn,
+.item__badge {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+
+  --icon: 16px;
+}
+
+.item__btn {
+  background: rgba(16, 20, 30, 0.7);
+  color: #fff;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--danger);
+  }
+}
+
+.item__badge--ok {
+  background: var(--success);
+  color: #fff;
+}
+
+.item__state {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+
+  .progress {
+    display: block;
+    background: rgba(255, 255, 255, 0.5);
+  }
+}
+
+.item__retry {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: var(--h-sm);
+  border: 0;
+  border-radius: var(--r);
+  background: var(--danger);
+  color: #fff;
+  font: 500 13px var(--font-ui);
+  cursor: pointer;
+
+  --icon: 14px;
 }

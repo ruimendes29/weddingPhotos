@@ -1,572 +1,397 @@
-@use '../../../styles/palette' as *;
-@use '../../../styles/variables' as *;
-@use '../../../styles/buttons';
-@use '../../../styles/topbar';
-
-// ── Dark page theme ────────────────────────────────────────────────────────
-.page {
-  background: $surface-page-dark;
+// Full-height dark workspace: photo takes whatever the controls leave.
+.sort {
   display: flex;
   flex-direction: column;
-}
-.topbar {
-  background: $muted-bg;
-  box-shadow: none;
-  color: $text-inverse;
-}
-
-// Topbar content
-.back-btn {
-  color: $muted-text-dark;
-  font-size: 0.95rem;
-}
-.progress-info {
-  font-size: 0.9rem;
-  color: $muted-text-darker;
-  font-weight: 500;
-}
-
-.btn-ghost.sm {
-  background: none;
-  border: 1.5px solid $muted-border;
-  color: $muted-text-darker;
-  padding: 0.4rem 0.9rem;
-  border-radius: $radius-sm;
-  cursor: pointer;
-  font-size: 0.85rem;
-  &.active {
-    border-color: $success;
-    color: $success;
-  }
-}
-.topbar-actions {
-  display: flex;
-  gap: 0.5rem;
-}
-
-// ── Swipe stage ────────────────────────────────────────────────────────────
-.swipe-stage {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 1rem 1rem 2rem;
-}
-.state-msg {
-  text-align: center;
-  color: $muted-text-darker;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-}
-.state-msg.done .done-icon {
-  font-size: 4rem;
-}
-.state-msg.done h3 {
-  color: $text-inverse;
-  font-size: 1.5rem;
-  margin: 0;
-}
-.state-msg p {
-  color: $muted-text-dark;
-  margin: 0;
-}
-
-.scan-progress {
-  width: 260px;
-  display: flex;
-  flex-direction: column;
-  gap: 0.4rem;
-  align-items: center;
-  p {
-    font-size: 0.9rem;
-  }
-}
-.scan-progress .progress-bar {
-  width: 100%;
-  height: 6px;
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 3px;
+  height: 100dvh;
   overflow: hidden;
 }
-.scan-progress .progress-fill {
-  height: 100%;
-  background: $brand-start;
-  border-radius: 3px;
-  transition: width 0.3s ease;
-}
-.scan-errors {
-  font-size: 0.8rem;
-  color: #fc8181;
-}
-.tag-error {
-  font-size: 0.82rem;
-  color: #fc8181;
-  background: rgba(252, 129, 129, 0.12);
-  border-radius: 6px;
-  padding: 0.4rem 0.8rem;
-  text-align: center;
+
+.sort__count {
+  min-width: 88px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
 }
 
-// ── Card stack ─────────────────────────────────────────────────────────────
+.sort__progress {
+  flex: none;
+  height: 3px;
+  background: var(--line);
+
+  > div {
+    height: 100%;
+    background: var(--cobalt);
+    transition: width 0.2s;
+  }
+}
+
+.sort__main {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  width: 100%;
+  max-width: 1040px;
+  margin: 0 auto;
+  padding: 16px max(16px, env(safe-area-inset-left)) max(16px, env(safe-area-inset-bottom));
+
+  > .state {
+    margin: auto 0;
+  }
+}
+
+.state__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap);
+  margin-top: 8px;
+}
+
+.scan {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: min(320px, 100%);
+  font-variant-numeric: tabular-nums;
+}
+
+.scan__err {
+  color: var(--danger);
+  font-size: 14px;
+}
+
+// ── Stage ──────────────────────────────────────────────────────────────────
+.stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.stage__tools {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  z-index: 30;
+  display: flex;
+  gap: 8px;
+}
+
+.stage__error {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  z-index: 30;
+  transform: translateX(-50%);
+}
+
 .card-stack {
   position: relative;
-  width: min(340px, 90vw);
-  height: min(480px, 65vh);
-  margin-bottom: 1.5rem;
+  flex: 1;
+  min-height: 0;
+  user-select: none;
 }
+
+// Cards fill the stack so face boxes (computed from .card.top) line up.
 .card {
   position: absolute;
   inset: 0;
-  border-radius: $radius-xl;
-  overflow: hidden;
-  box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-  cursor: grab;
-  user-select: none;
-  transform-origin: center bottom;
-  background: $surface-card-dark;
-}
-.card.top {
-  cursor: grab;
-}
-.card img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
-}
+  visibility: hidden;
+  touch-action: none;
 
-// ── Face detection spinner ─────────────────────────────────────────────────
-.face-detecting-overlay {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 0.6rem;
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(2px);
-  border-radius: inherit;
-  z-index: 8;
-  pointer-events: none;
+  &.top {
+    visibility: visible;
+    cursor: grab;
+    transition: transform 0.25s ease;
+  }
 
-  span {
-    font-size: 0.8rem;
-    font-weight: 600;
-    color: rgba(255, 255, 255, 0.85);
-    letter-spacing: 0.02em;
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
   }
 }
 
-.face-detecting-spinner {
-  width: 36px;
-  height: 36px;
-  border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.2);
-  border-top-color: #fff;
-  animation: face-spin 0.75s linear infinite;
-}
-
-@keyframes face-spin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-// \u2500\u2500 Category badges on card \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-.card-cats {
+.detecting {
   position: absolute;
-  bottom: 12px;
-  left: 0;
-  right: 0;
-  display: flex;
-  justify-content: center;
-  gap: 0.5rem;
-  pointer-events: all;
-}
-.card-cat {
-  width: 40px;
-  height: 40px;
-  border-radius: 50%;
-  border: 2px solid rgba(255, 255, 255, 0.25);
-  background: rgba(0, 0, 0, 0.45);
-  font-size: 1.3rem;
-  cursor: pointer;
+  top: 8px;
+  left: 8px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  transition:
-    transform 0.15s,
-    border-color 0.15s,
-    background 0.15s;
-  user-select: none;
-  &--on {
-    border-color: rgba(255, 255, 255, 0.85);
-    background: rgba(255, 255, 255, 0.2);
-    transform: scale(1.15);
-  }
-  &:hover {
-    transform: scale(1.1);
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--r);
+  background: rgba(16, 20, 30, 0.75);
+  font-size: 13px;
+  color: var(--ink-2);
+
+  .spinner {
+    width: 14px;
+    height: 14px;
   }
 }
 
-// \u2500\u2500 Category key hints \u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500
-.cat-hints {
-  display: flex;
-  gap: 0.75rem;
-  margin-top: 1rem;
-  flex-wrap: wrap;
-  justify-content: center;
-}
-.cat-hint {
-  display: flex;
-  align-items: center;
-  gap: 0.35rem;
-  font-size: 0.78rem;
-  color: $muted-text-dark;
-  border-radius: $radius-sm;
-  padding: 0.2rem 0.5rem;
-  border: 1px solid transparent;
-  transition:
-    color 0.15s,
-    border-color 0.15s;
-  kbd {
-    background: rgba(255, 255, 255, 0.1);
-    border: 1px solid $muted-border;
-    border-radius: 4px;
-    padding: 0 5px;
-    font-size: 0.72rem;
-    font-family: monospace;
-  }
-  &--on {
-    color: $text-inverse;
-    border-color: rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.07);
-  }
-}
-
-// ── Status badge ───────────────────────────────────────────────────────────
-.status-badge {
-  padding: 0.4rem 1rem;
-  border-radius: $radius-pill;
-  font-size: 0.85rem;
-  font-weight: 600;
-  background: $danger-bg;
-  color: $danger;
-  margin-bottom: 1.25rem;
-}
-.status-badge.is-public {
-  background: $success-bg;
-  color: $success-soft;
-}
-
-// ── Draw toggle button ─────────────────────────────────────────────────────
-.draw-toggle-btn {
-  font-size: 0.8rem;
-  font-weight: 600;
-  padding: 0.3rem 0.85rem;
-  border-radius: $radius-pill;
-  border: 1.5px solid $muted-border;
-  background: rgba(255, 255, 255, 0.06);
-  color: $muted-text-dark;
-  cursor: pointer;
-  margin-bottom: 0.85rem;
-  transition:
-    background 0.15s,
-    border-color 0.15s,
-    color 0.15s;
-  &--active {
-    background: rgba(246, 173, 85, 0.15);
-    border-color: #f6ad55;
-    color: #f6ad55;
-  }
-  &:hover:not(.draw-toggle-btn--active) {
-    background: rgba(255, 255, 255, 0.1);
-  }
-}
-
-// ── Confirm all uncertain button ───────────────────────────────────────────
-.confirm-all-btn {
-  font-size: 0.82rem;
-  font-weight: 700;
-  padding: 0.35rem 1rem;
-  border-radius: $radius-pill;
-  border: 1.5px solid #f6ad55;
-  background: rgba(246, 173, 85, 0.18);
-  color: #f6ad55;
-  cursor: pointer;
-  margin-bottom: 0.85rem;
-  transition:
-    background 0.15s,
-    color 0.15s;
-  &:hover:not(:disabled) {
-    background: rgba(246, 173, 85, 0.32);
-  }
-  &:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-  }
-}
-
-// ── Manual draw overlay (inside card-stack) ────────────────────────────────
-.draw-overlay {
+// ── Face boxes ─────────────────────────────────────────────────────────────
+.face {
   position: absolute;
-  inset: 0;
-  z-index: 20;
-  cursor: crosshair;
-  border-radius: $radius-xl;
-  background: rgba(246, 173, 85, 0.05);
-  border: 2px dashed rgba(246, 173, 85, 0.4);
-}
-
-.draw-rect {
-  position: absolute;
-  border: 2px solid #f6ad55;
-  border-radius: 3px;
-  background: rgba(246, 173, 85, 0.12);
-  pointer-events: none;
-}
-
-// ── Action buttons ─────────────────────────────────────────────────────────
-.action-buttons {
-  display: flex;
-  gap: 1.25rem;
-  align-items: center;
-}
-.action-btn {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-  border: none;
-  border-radius: 50%;
-  cursor: pointer;
-  transition: transform 0.15s;
-  &:active {
-    transform: scale(0.9);
-  }
-  span {
-    font-size: 1.4rem;
-  }
-  small {
-    font-size: 0.7rem;
-    font-weight: 600;
-  }
-}
-
-.private-btn {
-  width: 64px;
-  height: 64px;
-  background: $danger-bg;
-  color: $danger;
-  border: 2px solid $danger;
-}
-.public-btn {
-  width: 64px;
-  height: 64px;
-  background: $success-bg;
-  color: $success-soft;
-  border: 2px solid $success-soft;
-}
-.undo-btn {
-  width: 48px;
-  height: 48px;
-  background: rgba(255, 255, 255, 0.08);
-  color: $muted-text-dark;
-  border: 2px solid $muted-border;
-}
-.undo-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
-.undo-btn:disabled:active {
-  transform: none;
-}
-
-// ── Face overlays (outside card, border + hover label) ────────────────────
-.face-overlay {
-  position: absolute;
-  border: 2px dashed rgba(255, 255, 255, 0.65);
-  border-radius: 4px;
   z-index: 10;
+  border: 2px dashed rgba(255, 255, 255, 0.75);
+  border-radius: var(--r);
   cursor: pointer;
-  animation: face-pulse 1.8s ease-in-out infinite;
 
   &--known {
     border-style: solid;
-    border-color: #48bb78;
-    animation: none;
+    border-color: var(--success);
     cursor: default;
   }
 
-  &--uncertain {
-    border-color: #f6ad55;
-    animation: none;
+  &--unsure {
+    border-color: #f2b45c;
   }
 }
 
-@keyframes face-pulse {
-  0%,
-  100% {
-    border-color: rgba(255, 255, 255, 0.4);
-  }
-  50% {
-    border-color: rgba(255, 255, 255, 0.9);
-  }
-}
-
-.face-label {
+.face__label {
   position: absolute;
   bottom: calc(100% + 4px);
   left: -2px;
   display: none;
-  min-width: 60px;
   pointer-events: none;
 
-  &--visible {
+  &--on {
     display: block;
   }
 }
 
-.face-chip-known {
+.face__chip {
   display: inline-block;
-  background: rgba(72, 187, 120, 0.92);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 10px;
-  white-space: nowrap;
-  max-width: 130px;
+  max-width: 160px;
+  padding: 3px 8px;
   overflow: hidden;
+  border: 0;
+  border-radius: var(--r);
+  font: 600 12px/1.3 var(--font-ui);
+  white-space: nowrap;
   text-overflow: ellipsis;
+  color: #10141e;
+
+  &--known {
+    background: var(--success);
+  }
+
+  &--unsure {
+    background: #f2b45c;
+    cursor: pointer;
+    pointer-events: auto;
+  }
 }
 
-.face-chip-uncertain {
-  display: inline-block;
-  background: rgba(246, 173, 85, 0.88);
-  color: #fff;
-  font-size: 0.72rem;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 10px;
-  white-space: nowrap;
-  max-width: 130px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  cursor: pointer;
-  pointer-events: auto;
-}
-
-.face-input-row {
-  display: flex;
-  align-items: center;
-  gap: 3px;
+.face__form {
   position: relative;
+  display: flex;
+  gap: 4px;
   pointer-events: auto;
 }
 
-.face-input {
-  min-width: 0;
-  flex: 1;
-  height: 26px;
-  padding: 0 7px;
-  font-size: 0.75rem;
-  border: none;
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.72);
-  color: #fff;
+.face__input {
+  width: 128px;
+  height: 30px;
+  padding: 0 8px;
+  border: 1px solid var(--line-strong);
+  border-radius: var(--r);
+  background: rgba(16, 20, 30, 0.92);
+  color: var(--ink);
+  font: 13px var(--font-ui);
   outline: none;
-  backdrop-filter: blur(6px);
-  box-shadow: 0 1px 6px rgba(0, 0, 0, 0.4);
-  width: 90px;
 
   &::placeholder {
-    color: rgba(255, 255, 255, 0.55);
+    color: var(--ink-3);
   }
+
   &:focus {
-    background: rgba(0, 0, 0, 0.88);
+    border-color: var(--cobalt);
   }
 }
 
-.face-ok-btn {
-  flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  border: none;
-  background: rgba(72, 187, 120, 0.9);
-  color: #fff;
-  font-size: 0.85rem;
-  cursor: pointer;
+.face__ok {
   display: flex;
   align-items: center;
   justify-content: center;
-  backdrop-filter: blur(4px);
-  transition: background 0.15s;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--r);
+  background: var(--success);
+  color: #10141e;
+  cursor: pointer;
 
-  &:hover:not(:disabled) {
-    background: #38a169;
-  }
+  --icon: 16px;
+
   &:disabled {
     opacity: 0.5;
-    cursor: not-allowed;
+    cursor: default;
   }
 }
 
-.face-suggestions {
+.face__sugs {
   position: absolute;
   top: calc(100% + 4px);
   left: 0;
-  background: rgba(20, 20, 20, 0.95);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 8px;
-  padding: 4px;
+  z-index: 20;
   display: flex;
   flex-direction: column;
-  gap: 2px;
-  min-width: 120px;
-  z-index: 20;
-  backdrop-filter: blur(8px);
+  min-width: 160px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  box-shadow: var(--shadow-pop);
 }
 
-.face-sug {
-  background: none;
-  border: none;
-  color: #f0f0f0;
-  font-size: 0.8rem;
-  padding: 5px 10px;
+.draw {
+  position: absolute;
+  inset: 0;
+  z-index: 25;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.draw__rect {
+  position: absolute;
+  border: 2px solid var(--cobalt);
+  border-radius: var(--r);
+  background: var(--cobalt-soft);
+  pointer-events: none;
+}
+
+// ── Controls ───────────────────────────────────────────────────────────────
+.controls {
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+}
+
+.controls__none {
+  text-align: center;
+  color: var(--ink-2);
+  font-size: 14px;
+
+  a {
+    color: var(--cobalt);
+  }
+}
+
+.keys {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+
+  // One row on wide screens, whatever the number of categories (max 4).
+  @media (min-width: 1000px) {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+  }
+}
+
+// Category key: same box on and off; only colours and the check change.
+.key {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 56px;
+  padding: 0 14px;
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
+  color: var(--ink);
+  font: 500 15px var(--font-ui);
   text-align: left;
-  border-radius: 5px;
   cursor: pointer;
-  white-space: nowrap;
+  transition:
+    background 0.12s,
+    border-color 0.12s;
 
   &:hover {
-    background: rgba(255, 255, 255, 0.1);
+    border-color: var(--line-strong);
+  }
+
+  &[aria-pressed='true'] {
+    border-color: var(--cobalt);
+    background: var(--cobalt-soft);
+
+    .key__state {
+      opacity: 1;
+    }
   }
 }
 
-@media (max-width: 480px) {
-  .topbar {
-    padding: 0 1rem;
+.key__emoji {
+  font-size: 22px;
+  line-height: 1;
+}
+
+.key__label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.key__state {
+  display: flex;
+  color: var(--cobalt);
+  opacity: 0;
+
+  --icon: 18px;
+  --icon-stroke: 2.5;
+}
+
+.nav {
+  display: flex;
+  align-items: center;
+  gap: var(--gap);
+}
+
+.nav__btn {
+  min-width: 132px;
+}
+
+.nav__hint {
+  flex: 1;
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-3);
+}
+
+@media (max-width: 720px) {
+  .sort__main {
+    padding-top: 8px;
+    gap: 10px;
   }
-  .progress-info {
-    font-size: 0.8rem;
+
+  .key {
+    height: 52px;
+    padding: 0 10px;
+
+    kbd {
+      display: none;
+    }
   }
-  .card-stack {
-    width: min(300px, 88vw);
-    height: min(420px, 62vh);
+
+  .nav__btn {
+    min-width: 0;
+    flex: 1;
   }
-  .private-btn,
-  .public-btn {
-    width: 56px;
-    height: 56px;
-  }
-  .undo-btn {
-    width: 42px;
-    height: 42px;
+
+  .nav__hint {
+    display: none;
   }
 }

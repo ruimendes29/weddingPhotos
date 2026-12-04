@@ -1,182 +1,181 @@
-@use '../../../styles/palette' as *;
-@use '../../../styles/variables' as *;
-@use '../../../styles/buttons';
-@use '../../../styles/forms';
-@use '../../../styles/modals';
-@use '../../../styles/topbar';
-
-// ── Page & topbar theme ────────────────────────────────────────────────────
-.page   { background: $surface-page-light; }
-.topbar { background: $surface-card; }
-
-// ── Topbar content ─────────────────────────────────────────────────────────
-.brand      { font-size: 1.1rem; font-weight: 700; color: $brand-start; white-space: nowrap; }
-.actions    { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
-.user-email { font-size: 0.8rem; color: $text-muted; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-
-// ── Content ────────────────────────────────────────────────────────────────
-h2 { font-size: 1.4rem; margin-bottom: 1rem; color: $text-primary; }
-
-.toolbar {
+.head {
   display: flex;
-  align-items: stretch;
-  gap: 0.75rem;
-  margin-bottom: 1.25rem;
-
-  .search-bar { flex: 1; }
-  .btn-primary { white-space: nowrap; align-self: stretch; }
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: var(--gap);
+  margin-bottom: 24px;
 }
 
-.empty { text-align: center; color: $text-placeholder; padding: 3rem; }
-
-// ── Album grid ─────────────────────────────────────────────────────────────
-.album-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-  gap: 1rem;
+.head__title {
+  font-size: clamp(34px, 4vw, 48px);
 }
 
-.album-card {
-  background: $surface-card;
-  border-radius: $radius-lg;
-  overflow: hidden;
-  box-shadow: $shadow-card;
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-  transition: box-shadow 0.2s, transform 0.2s;
+.search {
+  position: relative;
+  width: min(320px, 100%);
 
-  &:hover {
-    box-shadow: $shadow-card-hover;
-    transform: translateY(-2px);
+  .search__icon {
+    position: absolute;
+    top: 11px;
+    left: 12px;
+    display: flex;
+    color: var(--ink-3);
+  }
+
+  .input {
+    padding-left: 38px;
   }
 }
 
-.album-cover {
-  width: 100%;
-  aspect-ratio: 4/3;
+.albums {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr));
+  gap: 20px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.album {
+  display: grid;
+  grid-template-columns: minmax(0, 220px) minmax(0, 1fr);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  background: var(--surface);
   overflow: hidden;
-  background: $surface-input;
+}
+
+.album__cover {
+  display: block;
+  min-height: 220px;
+  background: var(--surface-2);
 
   img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    transition: transform 0.3s;
   }
 }
 
-.album-card:hover .album-cover img { transform: scale(1.04); }
-
-.no-cover {
-  width: 100%;
-  height: 100%;
+.album__empty {
   display: flex;
-  flex-direction: column;
+  height: 100%;
   align-items: center;
   justify-content: center;
-  gap: 0.5rem;
-  color: $text-placeholder;
+  gap: 8px;
+  color: var(--ink-3);
+  font-size: 14px;
+
+  --icon: 20px;
 }
-.no-cover span {
-  font-size: 2.5rem;
-}
-.no-cover p {
-  font-size: 0.8rem;
-  text-align: center;
-  margin: 0;
-  line-height: 1.4;
-}
-.album-info {
-  padding: 0.875rem;
+
+.album__body {
   display: flex;
   flex-direction: column;
-  gap: 0.6rem;
-}
-
-/* ── Album name row with rename/delete ───────────────────────────────────── */
-.album-name-row {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
+  gap: 14px;
+  padding: 18px 16px 18px 20px;
   min-width: 0;
 }
-.album-name {
-  font-weight: 600;
-  font-size: 1rem;
-  color: $text-primary;
+
+.album__title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin-right: -6px;
+}
+
+.album__name {
   flex: 1;
   min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.album-meta-actions {
-  display: flex;
-  gap: 0.25rem;
-  flex-shrink: 0;
-  opacity: 0;
-  transition: opacity 0.15s;
-}
-.album-card:hover .album-meta-actions,
-.album-card:focus-within .album-meta-actions {
-  opacity: 1;
+  font-size: 28px;
+  padding-top: 4px;
+
+  a {
+    color: inherit;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+      text-decoration-thickness: 1px;
+      text-underline-offset: 4px;
+    }
+  }
 }
 
-/* ── Card action buttons ─────────────────────────────────────────────────── */
-.album-actions {
+.album__cats {
   display: flex;
-  gap: 0.4rem;
   flex-wrap: wrap;
+  gap: 6px 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+  color: var(--ink-2);
+
+  .is-hidden {
+    color: var(--ink-3);
+    text-decoration: line-through;
+    text-decoration-color: var(--line-strong);
+  }
 }
-/* ── Mobile ──────────────────────────────────────────────────────────────── */
-@media (max-width: 480px) {
-  .album-grid {
+
+.album__hint {
+  align-self: flex-start;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--cobalt);
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover {
+    text-decoration: underline;
+  }
+}
+
+.album__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: auto;
+}
+
+@media (max-width: 560px) {
+  .album {
     grid-template-columns: 1fr;
   }
-  .user-email {
-    display: none;
-  }
-  .album-meta-actions {
-    opacity: 1;
-  } /* always show on touch */
-  .toolbar {
-    flex-direction: column;
+
+  .album__cover {
+    min-height: 0;
+    aspect-ratio: 3 / 2;
   }
 }
 
-/* ── Category modal ──────────────────────────────────────────────────────── */
-.modal-sub {
-  font-size: 0.85rem; color: $text-muted; margin: -0.75rem 0 1.25rem;
-  kbd {
-    background: $surface-input; border: 1px solid $border-light; border-radius: 4px;
-    padding: 0 5px; font-size: 0.8rem; font-family: monospace;
-  }
-}
-.cat-slots { display: flex; flex-direction: column; gap: 0.75rem; margin-bottom: 0.5rem; }
-.cat-slot {
-  display: flex; align-items: center; gap: 0.6rem;
-}
-.cat-slot-key {
-  width: 28px; height: 28px; display: flex; align-items: center; justify-content: center;
-  background: $brand-gradient; color: #fff; border-radius: 6px;
-  font-size: 0.85rem; font-weight: 700; flex-shrink: 0;
-}
-.cat-emoji-input {
-  width: 54px; flex-shrink: 0; text-align: center; font-size: 1.3rem; padding: 0.3rem;
-  border: 1px solid $border-light; border-radius: $radius-md; font-family: inherit;
-  &:focus { outline: none; border-color: $border-focus; }
-}
-.cat-label-input {
-  flex: 1; padding: 0.4rem 0.6rem; border: 1px solid $border-light;
-  border-radius: $radius-md; font-size: 0.9rem; font-family: inherit;
-  &:focus { outline: none; border-color: $border-focus; }
-}
-.cat-hidden-toggle {
-  display: flex; align-items: center; gap: 0.25rem; flex-shrink: 0;
-  font-size: 0.8rem; color: $text-muted; cursor: pointer; white-space: nowrap;
+// ── Dialog content ─────────────────────────────────────────────────────────
+.names {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
-/* ── Share link modal styles live in the shared ShareLinkModalComponent ─── */
+.cats {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-bottom: 8px;
+}
 
+.cats__row {
+  display: grid;
+  grid-template-columns: 22px 56px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
 
+.cats__emoji {
+  text-align: center;
+  font-size: 18px;
+  padding: 0 4px;
+}

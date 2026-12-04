@@ -1,13 +1,13 @@
 import { Component, inject, signal } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../../core/services/auth.service';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-login',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, IconComponent],
   templateUrl: './login.component.html',
   styleUrl: './login.component.scss',
 })
@@ -23,6 +23,12 @@ export class LoginComponent {
   showPassword = signal(false);
   info = signal('');
 
+  setMode(mode: 'login' | 'register') {
+    this.mode.set(mode);
+    this.error.set('');
+    this.info.set('');
+  }
+
   togglePassword() {
     this.showPassword.update((v) => !v);
   }
@@ -31,14 +37,14 @@ export class LoginComponent {
     this.error.set('');
     this.info.set('');
     if (!this.email) {
-      this.error.set('Enter your email above, then tap “Forgot password?” again.');
+      this.error.set('Escreve o teu email e volta a carregar em «Esqueci-me da palavra-passe».');
       return;
     }
     this.loading.set(true);
     this.authService.resetPassword(this.email).subscribe({
       next: () => {
         this.loading.set(false);
-        this.info.set('Password reset link sent. Check your email inbox.');
+        this.info.set('Enviámos um link para repor a palavra-passe. Vê o teu email.');
       },
       error: (e: any) => {
         this.loading.set(false);
@@ -67,13 +73,13 @@ export class LoginComponent {
 
   private friendlyError(code: string): string {
     const map: Record<string, string> = {
-      'auth/user-not-found': 'No account found with that email.',
-      'auth/wrong-password': 'Incorrect password.',
-      'auth/email-already-in-use': 'That email is already registered.',
-      'auth/weak-password': 'Password must be at least 6 characters.',
-      'auth/invalid-email': 'Please enter a valid email address.',
-      'auth/invalid-credential': 'Invalid email or password.',
+      'auth/user-not-found': 'Não há nenhuma conta com esse email.',
+      'auth/wrong-password': 'Palavra-passe errada.',
+      'auth/email-already-in-use': 'Esse email já tem conta. Entra em vez de criar.',
+      'auth/weak-password': 'A palavra-passe precisa de pelo menos 6 caracteres.',
+      'auth/invalid-email': 'Esse email não é válido.',
+      'auth/invalid-credential': 'Email ou palavra-passe errados.',
     };
-    return map[code] ?? 'Something went wrong. Please try again.';
+    return map[code] ?? 'Não foi possível entrar. Tenta outra vez.';
   }
 }

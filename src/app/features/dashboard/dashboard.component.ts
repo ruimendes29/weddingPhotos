@@ -1,94 +1,58 @@
-import { Component, inject, signal, OnInit, viewChild } from '@angular/core';
-import { CommonModule } from '@angular/common';
-import { CloudinaryPipe } from '../../shared/pipes/cloudinary.pipe';
-import { Router, RouterModule } from '@angular/router';
+import { Component, inject, signal, OnInit, computed } from '@angular/core';
+import { Router, RouterLink } from '@angular/router';
 import { FormsModule, NgForm } from '@angular/forms';
+import { CloudinaryPipe } from '../../shared/pipes/cloudinary.pipe';
 import { PhotoService, Album, Photo, AlbumCategory } from '../../core/services/photo.service';
-import { AuthService } from '../../core/services/auth.service';
 import { SUPPORTED_LANGS } from '../../shared/utils/langs';
 import { ShareLinkModalComponent } from '../../shared/components/share-link-modal/share-link-modal.component';
+import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
+import { MenuComponent } from '../../shared/components/menu/menu.component';
+import { DialogComponent } from '../../shared/components/dialog/dialog.component';
+
+type NameDialog = { mode: 'create' } | { mode: 'rename'; album: Album };
 
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [CommonModule, CloudinaryPipe, RouterModule, FormsModule, ShareLinkModalComponent],
+  imports: [
+    CloudinaryPipe,
+    RouterLink,
+    FormsModule,
+    ShareLinkModalComponent,
+    TopbarComponent,
+    IconComponent,
+    MenuComponent,
+    DialogComponent,
+  ],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent implements OnInit {
-  protected authService = inject(AuthService);
   private photoService = inject(PhotoService);
   private router = inject(Router);
 
   albums = signal<Album[]>([]);
+  loading = signal(true);
   covers = signal<Record<string, Photo | null>>({});
   supportedLangs = SUPPORTED_LANGS;
-  newAlbumNames: Record<string, string> = Object.fromEntries(
-    SUPPORTED_LANGS.map((l) => [l.code, '']),
-  );
 
-  searchQuery = '';
-  searchLang = SUPPORTED_LANGS[0].code;
-
-  get filteredAlbums(): Album[] {
-    const q = this.searchQuery.trim().toLowerCase();
+  searchQuery = signal('');
+  // Matches the album name in any language.
+  filteredAlbums = computed(() => {
+    const q = this.searchQuery().trim().toLowerCase();
     if (!q) return this.albums();
-    return this.albums().filter((a) => {
-      const name =
-        a.names?.[this.searchLang] ?? (this.searchLang === SUPPORTED_LANGS[0].code ? a.name : '');
-      return name.toLowerCase().includes(q);
-    });
-  }
-  get primaryNewAlbumName(): string {
-    return this.newAlbumNames[SUPPORTED_LANGS[0].code] ?? '';
-  }
-
-  // ── Rename state ───────────────────────────────────────────────────────────
-  renamingId = signal<string | null>(null);
-  renameValues: Record<string, string> = {};
-
-  startRename(album: Album, event: Event) {
-    event.stopPropagation();
-    this.renamingId.set(album.id!);
-    this.renameValues = Object.fromEntries(
-      SUPPORTED_LANGS.map((l) => [
-        l.code,
-        album.names?.[l.code] ?? (l === SUPPORTED_LANGS[0] ? album.name : ''),
-      ]),
+    return this.albums().filter((a) =>
+      [a.name, ...Object.values(a.names ?? {})].some((n) => n?.toLowerCase().includes(q)),
     );
-  }
-
-  confirmRename(album: Album, event: Event) {
-    event.stopPropagation();
-    const primaryName = this.renameValues[SUPPORTED_LANGS[0].code]?.trim();
-    if (primaryName) {
-      this.photoService.renameAlbum(album.id!, { ...this.renameValues }).subscribe();
-    }
-    this.renamingId.set(null);
-  }
-
-  cancelRename(event: Event) {
-    event.stopPropagation();
-    this.renamingId.set(null);
-  }
-
-  deleteAlbum(album: Album, event: Event) {
-    event.stopPropagation();
-    if (!confirm(`Delete album "${album.name}"? This cannot be undone.`)) return;
-    this.photoService.deleteAlbum(album.id!).subscribe();
-  }
-
-  toggleFaceRecognition(album: Album, event: Event) {
-    event.stopPropagation();
-    this.photoService
-      .toggleAlbumFaceRecognition(album.id!, !album.faceRecognitionDisabled)
-      .subscribe();
-  }
+  });
 
   ngOnInit() {
     this.photoService.getUserAlbums().subscribe((albums) => {
       this.albums.set(albums);
+      this.loading.set(false);
       albums.forEach((album) => {
+        if (album.id! in this.covers()) return;
         this.photoService.getFirstPhoto(album.id!).subscribe((photo) => {
           this.covers.update((c) => ({ ...c, [album.id!]: photo }));
         });
@@ -96,51 +60,57 @@ export class DashboardComponent implements OnInit {
     });
   }
 
-  createModalOpen = signal(false);
+  // ── Create / rename (same dialog) ──────────────────────────────────────────
+  nameDialog = signal<NameDialog | null>(null);
+  names: Record<string, string> = {};
 
-  openCreateModal() {
-    this.newAlbumNames = Object.fromEntries(SUPPORTED_LANGS.map((l) => [l.code, '']));
-    this.createModalOpen.set(true);
+  openCreate() {
+    this.names = Object.fromEntries(SUPPORTED_LANGS.map((l) => [l.code, '']));
+    this.nameDialog.set({ mode: 'create' });
   }
 
-  closeCreateModal() {
-    this.createModalOpen.set(false);
+  openRename(album: Album) {
+    this.names = Object.fromEntries(
+      SUPPORTED_LANGS.map((l) => [
+        l.code,
+        album.names?.[l.code] ?? (l === SUPPORTED_LANGS[0] ? album.name : ''),
+      ]),
+    );
+    this.nameDialog.set({ mode: 'rename', album });
   }
 
-  submitCreateAlbum(form: NgForm) {
-    if (form.invalid) return;
-    this.photoService.createAlbum({ ...this.newAlbumNames }).subscribe(() => {
-      this.newAlbumNames = Object.fromEntries(SUPPORTED_LANGS.map((l) => [l.code, '']));
-      this.createModalOpen.set(false);
-    });
+  saveNames(form: NgForm, dialog: DialogComponent) {
+    const d = this.nameDialog();
+    if (!d || form.invalid) {
+      form.control.markAllAsTouched();
+      return;
+    }
+    const names = Object.fromEntries(Object.entries(this.names).map(([k, v]) => [k, v.trim()]));
+    const done = () => dialog.close();
+    if (d.mode === 'create') this.photoService.createAlbum(names).subscribe(done);
+    else this.photoService.renameAlbum(d.album.id!, names).subscribe(done);
   }
 
-  createAlbum() {
-    if (!this.primaryNewAlbumName.trim()) return;
-    this.photoService.createAlbum({ ...this.newAlbumNames }).subscribe(() => {
-      this.newAlbumNames = Object.fromEntries(SUPPORTED_LANGS.map((l) => [l.code, '']));
-    });
+  deleteAlbum(album: Album) {
+    if (!confirm(`Apagar o álbum «${album.name}»? Não é possível desfazer.`)) return;
+    this.photoService.deleteAlbum(album.id!).subscribe();
   }
 
-  goAlbum(album: Album) {
-    this.router.navigate(['/album', album.id]);
-  }
-
-  goUpload(album: Album) {
-    this.router.navigate(['/upload', album.id]);
+  toggleFaceRecognition(album: Album) {
+    this.photoService
+      .toggleAlbumFaceRecognition(album.id!, !album.faceRecognitionDisabled)
+      .subscribe();
   }
 
   goSwipe(album: Album) {
     this.router.navigate(['/swipe', album.id]);
   }
 
-  // ── Category modal ─────────────────────────────────────────────────────────
-
-  categoryModalAlbum = signal<Album | null>(null);
+  // ── Categories dialog ──────────────────────────────────────────────────────
+  categoryAlbum = signal<Album | null>(null);
   categorySlots: { id: string; emoji: string; label: string; hidden: boolean }[] = [];
 
-  openCategoryModal(album: Album, event: Event) {
-    event.stopPropagation();
+  openCategories(album: Album) {
     const cats = album.categories ?? [];
     this.categorySlots = ([1, 2, 3, 4] as const).map((slot) => {
       const cat = cats.find((c) => c.slot === slot);
@@ -151,15 +121,11 @@ export class DashboardComponent implements OnInit {
         hidden: cat?.hidden ?? false,
       };
     });
-    this.categoryModalAlbum.set(album);
+    this.categoryAlbum.set(album);
   }
 
-  closeCategoryModal() {
-    this.categoryModalAlbum.set(null);
-  }
-
-  saveCategories() {
-    const album = this.categoryModalAlbum();
+  saveCategories(dialog: DialogComponent) {
+    const album = this.categoryAlbum();
     if (!album) return;
     const categories: AlbumCategory[] = this.categorySlots
       .map((s, i) => ({
@@ -170,25 +136,9 @@ export class DashboardComponent implements OnInit {
         hidden: s.hidden,
       }))
       .filter((c) => c.label);
-    this.photoService
-      .saveAlbumCategories(album.id!, categories)
-      .subscribe(() => this.closeCategoryModal());
+    this.photoService.saveAlbumCategories(album.id!, categories).subscribe(() => dialog.close());
   }
 
-  // ── Share link modal ───────────────────────────────────────────────────────
-
-  shareLinkModalAlbum = signal<Album | null>(null);
-
-  openShareModal(album: Album, event: Event) {
-    event.stopPropagation();
-    this.shareLinkModalAlbum.set(album);
-  }
-
-  closeShareModal() {
-    this.shareLinkModalAlbum.set(null);
-  }
-
-  logout() {
-    this.authService.logout().subscribe(() => this.router.navigate(['/login']));
-  }
+  // ── Share dialog ───────────────────────────────────────────────────────────
+  shareAlbum = signal<Album | null>(null);
 }

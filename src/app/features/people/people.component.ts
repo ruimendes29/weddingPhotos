@@ -1,16 +1,17 @@
 import { Component, inject, signal, OnInit } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { take } from 'rxjs/operators';
 import { PersonService, Person } from '../../core/services/person.service';
 import { PhotoService, Photo } from '../../core/services/photo.service';
 import { FaceRecognitionService } from '../../core/services/face-recognition.service';
+import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 
 @Component({
   selector: 'app-people',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, TopbarComponent, IconComponent],
   templateUrl: './people.component.html',
   styleUrl: './people.component.scss',
 })
@@ -19,7 +20,6 @@ export class PeopleComponent implements OnInit {
   private photoService = inject(PhotoService);
   private faceService = inject(FaceRecognitionService);
   private route = inject(ActivatedRoute);
-  private router = inject(Router);
 
   albumId = '';
   persons = signal<Person[]>([]);
@@ -82,7 +82,7 @@ export class PeopleComponent implements OnInit {
   }
 
   deletePerson(person: Person) {
-    if (!confirm(`Remove "${person.name}" and all their reference photos?`)) return;
+    if (!confirm(`Apagar ${person.name} e as caras de referência? As etiquetas desta pessoa saem de todas as fotos.`)) return;
     // Strip this person's face tags from all album photos before deleting.
     this.photoService.removePersonFaces(this.albumId, person.id!).subscribe(() => {
       this.personService.deletePerson(person.id!).subscribe();
@@ -108,13 +108,13 @@ export class PeopleComponent implements OnInit {
       try {
         const descriptor = await this.faceService.extractDescriptor(objectUrl);
         if (!descriptor) {
-          this.uploadError.set(`No face detected in "${file.name}" — skipped.`);
+          this.uploadError.set(`Não foi encontrada nenhuma cara em ${file.name}. A foto foi ignorada.`);
           continue;
         }
         await this.personService.addDescriptor(person.id!, descriptor, file.name).toPromise();
         successCount++;
       } catch {
-        this.uploadError.set(`Failed to process "${file.name}".`);
+        this.uploadError.set(`Não foi possível analisar ${file.name}.`);
       } finally {
         URL.revokeObjectURL(objectUrl);
       }
@@ -122,7 +122,7 @@ export class PeopleComponent implements OnInit {
 
     this.uploadingFor.set(null);
     if (successCount === 0 && !this.uploadError()) {
-      this.uploadError.set('No faces could be detected in the selected photo(s).');
+      this.uploadError.set('Não foi encontrada nenhuma cara nas fotos escolhidas.');
     }
     // Reset input so the same file can be re-selected
     input.value = '';
@@ -131,7 +131,7 @@ export class PeopleComponent implements OnInit {
   async processAllPhotos() {
     const persons = this.persons();
     if (persons.every((p) => p.descriptors.length === 0)) {
-      alert('Add at least one reference photo to a person before processing.');
+      alert('Junta pelo menos uma foto de referência a uma pessoa antes de procurar caras.');
       return;
     }
 
@@ -148,7 +148,7 @@ export class PeopleComponent implements OnInit {
 
         if (unprocessed.length === 0) {
           this.processing.set(false);
-          alert('All photos have already been scanned. Use "Re-scan all photos" to reprocess them with the current people list.');
+          alert('Todas as fotos já foram analisadas. Usa "Analisar todas outra vez" para as voltar a comparar com a lista atual de pessoas.');
           return;
         }
 
@@ -172,7 +172,7 @@ export class PeopleComponent implements OnInit {
   reprocessAllPhotos() {
     const persons = this.persons();
     if (persons.every((p) => p.descriptors.length === 0)) {
-      alert('Add at least one reference photo to a person before processing.');
+      alert('Junta pelo menos uma foto de referência a uma pessoa antes de procurar caras.');
       return;
     }
     this.processing.set(true);
@@ -202,15 +202,15 @@ export class PeopleComponent implements OnInit {
       });
   }
 
-  back() {
-    this.router.navigate(['/album', this.albumId]);
-  }
-
   /** Photos in this album where the person has been identified. */
   personPhotos(personId: string): Photo[] {
     return this.albumPhotos()
       .filter((p) => p.faces?.some((f) => f.personId === personId))
       .slice(0, 5);
+  }
+
+  personPhotoCount(personId: string): number {
+    return this.albumPhotos().filter((p) => p.faces?.some((f) => f.personId === personId)).length;
   }
 
   /** Return a Cloudinary URL cropped & resized to a square face thumbnail. */

@@ -9,9 +9,10 @@ import {
   ElementRef,
   viewChild,
 } from '@angular/core';
-import { CommonModule } from '@angular/common';
 import { CloudinaryPipe } from '../../shared/pipes/cloudinary.pipe';
 import { LightboxImageComponent } from '../../shared/components/lightbox-image/lightbox-image.component';
+import { DialogComponent } from '../../shared/components/dialog/dialog.component';
+import { IconComponent } from '../../shared/components/icon/icon.component';
 import { cloudinaryUrl } from '../../shared/utils/cloudinary.util';
 import { preloadImage } from '../../shared/utils/preload.util';
 import { ActivatedRoute } from '@angular/router';
@@ -22,93 +23,75 @@ import JSZip from 'jszip';
 
 type FilterMode = 'all' | 'favorites' | 'non-favorites';
 
-const TRANSLATIONS: Record<Lang, {
-  loading: string;
-  notFound: string;
-  invalidLink: string;
-  photoCount: (n: number) => string;
-  favCount: (n: number) => string;
-  downloadAll: string;
-  downloading: string;
-  downloadAllPhotos: string;
-  downloadingAll: string;
-  noPhotos: string;
-  noPhotosFiltered: string;
-  favTitle: string;
-  favTitleKey: string;
-  dlTitle: string;
-  modalTitle: string;
-  modalBody: string;
-  downloadSingle: string;
-  downloadFavs: (n: number) => string;
-  cancel: string;
-  tipBefore: string;
-  tipAfter: string;
-  keepFavouring: string;
-  filterAll: string;
-  filterFavs: string;
-  filterNonFavs: string;
-}> = {
+const TRANSLATIONS = {
   pt: {
     loading: 'A carregar a galeria…',
-    notFound: 'Galeria não encontrada',
-    invalidLink: 'Este link pode ser inválido ou o álbum foi apagado.',
-    photoCount: (n) => `${n} foto${n !== 1 ? 's' : ''}`,
-    favCount: (n) => `❤️ ${n} favorito${n !== 1 ? 's' : ''}`,
-    downloadAll: '⬇ Descarregar tudo',
-    downloading: '⏳ A descarregar…',
-    downloadAllPhotos: '⬇ Descarregar todas as fotos',
-    downloadingAll: '⏳ A criar ZIP…',
-    noPhotos: 'Ainda não há fotos públicas. Volte mais tarde!',
-    favTitle: 'Favorito',
-    favTitleKey: 'Favorito (F)',
-    dlTitle: 'Descarregar',
-    modalTitle: '⬇ Descarregar Foto',
-    modalBody: 'Pode descarregar todas as suas fotos favoritas de uma vez — basta continuar a ver as fotos, marcá-las como favoritas e descarregar tudo no final!',
+    notFound: 'Esta galeria não existe',
+    invalidLink: 'O link pode estar incompleto ou o álbum foi apagado. Peça um link novo a quem o enviou.',
+    photoCount: (n: number) => (n === 1 ? '1 foto' : `${n} fotos`),
+    favNote: 'As favoritas ficam guardadas neste dispositivo.',
+    downloadAllPhotos: 'Descarregar todas',
+    downloadFavs: (n: number) => (n === 1 ? 'Descarregar 1 favorita' : `Descarregar ${n} favoritas`),
+    noPhotos: 'Ainda não há fotos aqui. Volte mais tarde.',
+    noFavs: 'Ainda não marcou nenhuma favorita. Toque no coração de uma foto para a guardar aqui.',
+    noNonFavs: 'Todas as fotos estão nas favoritas.',
+    favAdd: 'Marcar como favorita',
+    favRemove: 'Tirar das favoritas',
+    favorite: 'Favorita',
+    open: 'Abrir foto',
+    dlTitle: 'Descarregar esta foto',
+    modalTitle: 'Descarregar foto',
+    modalBody: 'Quer várias fotos? Marque-as com o coração e descarregue as favoritas todas de uma vez.',
     downloadSingle: 'Descarregar esta foto',
-    downloadFavs: (n) => `❤️ Descarregar ${n} favorito${n !== 1 ? 's' : ''}`,
-    cancel: 'Cancelar',
-    tipBefore: 'Dica: prima',
-    tipAfter: 'enquanto vê uma foto para a marcar como favorita.',
-    keepFavouring: '🤍 Continuar a marcar favoritos',
-    noPhotosFiltered: 'Nenhuma foto nesta categoria.',
+    keepBrowsing: 'Continuar a ver',
+    tipBefore: 'Dica: carregue em',
+    tipAfter: 'para marcar a foto como favorita.',
     filterAll: 'Todas',
     filterFavs: 'Favoritas',
-    filterNonFavs: 'Não favoritas',
+    filterNonFavs: 'Por marcar',
+    show: 'Mostrar',
+    language: 'Idioma',
+    close: 'Fechar',
+    prev: 'Foto anterior',
+    next: 'Foto seguinte',
   },
   en: {
-    loading: 'Loading gallery…',
-    notFound: 'Gallery not found',
-    invalidLink: 'This link may be invalid or the album was deleted.',
-    photoCount: (n) => `${n} photo${n !== 1 ? 's' : ''}`,
-    favCount: (n) => `❤️ ${n} favourite${n !== 1 ? 's' : ''}`,
-    downloadAll: '⬇ Download all',
-    downloading: '⏳ Downloading…',
-    downloadAllPhotos: '⬇ Download all photos',
-    downloadingAll: '⏳ Creating ZIP…',
-    noPhotos: 'No public photos yet. Check back soon!',
-    favTitle: 'Favourite',
-    favTitleKey: 'Favourite (F)',
-    dlTitle: 'Download',
-    modalTitle: '⬇ Download Photo',
-    modalBody: 'You can download all your favourite photos at once — just keep going through the photos, favourite them, and download everything at the end!',
+    loading: 'Loading the gallery…',
+    notFound: 'This gallery does not exist',
+    invalidLink: 'The link may be incomplete or the album was deleted. Ask whoever sent it for a new link.',
+    photoCount: (n: number) => (n === 1 ? '1 photo' : `${n} photos`),
+    favNote: 'Favourites are saved on this device.',
+    downloadAllPhotos: 'Download all',
+    downloadFavs: (n: number) => (n === 1 ? 'Download 1 favourite' : `Download ${n} favourites`),
+    noPhotos: 'There are no photos here yet. Check back later.',
+    noFavs: 'No favourites yet. Tap the heart on a photo to keep it here.',
+    noNonFavs: 'Every photo is in your favourites.',
+    favAdd: 'Add to favourites',
+    favRemove: 'Remove from favourites',
+    favorite: 'Favourite',
+    open: 'Open photo',
+    dlTitle: 'Download this photo',
+    modalTitle: 'Download photo',
+    modalBody: 'Want several photos? Mark them with the heart and download all your favourites at once.',
     downloadSingle: 'Download this photo',
-    downloadFavs: (n) => `❤️ Download all ${n} favourite${n !== 1 ? 's' : ''}`,
-    cancel: 'Cancel',
+    keepBrowsing: 'Keep browsing',
     tipBefore: 'Tip: press',
-    tipAfter: 'while viewing a photo to favourite it.',
-    keepFavouring: '🤍 Keep favouriting photos',
-    noPhotosFiltered: 'No photos in this category.',
+    tipAfter: 'to mark the photo as a favourite.',
     filterAll: 'All',
     filterFavs: 'Favourites',
-    filterNonFavs: 'Not favourited',
+    filterNonFavs: 'Not marked',
+    show: 'Show',
+    language: 'Language',
+    close: 'Close',
+    prev: 'Previous photo',
+    next: 'Next photo',
   },
-};
+} satisfies Record<Lang, Record<string, unknown>>;
 
 @Component({
   selector: 'app-gallery',
   standalone: true,
-  imports: [CommonModule, CloudinaryPipe, LightboxImageComponent],
+  imports: [CloudinaryPipe, LightboxImageComponent, DialogComponent, IconComponent],
   templateUrl: './gallery.component.html',
   styleUrl: './gallery.component.scss',
 })
@@ -128,6 +111,7 @@ export class GalleryComponent implements OnInit, OnDestroy {
   downloading = signal(false);
   downloadingAll = signal(false);
   lang = signal<Lang>('pt');
+  langs = SUPPORTED_LANGS;
 
   get t() { return TRANSLATIONS[this.lang()]; }
 
@@ -269,6 +253,10 @@ export class GalleryComponent implements OnInit, OnDestroy {
     return this.favorites().has(id);
   }
 
+  nonFavoriteCount(): number {
+    return this.photos().length - this.favoritePhotos.length;
+  }
+
   get favoritePhotos(): Photo[] {
     return this.photos().filter((p) => this.favorites().has(p.id!));
   }
@@ -329,35 +317,41 @@ export class GalleryComponent implements OnInit, OnDestroy {
   async downloadAllFavorites() {
     this.downloadPending.set(null);
     this.downloading.set(true);
-    const favs = this.favoritePhotos;
-    for (let i = 0; i < favs.length; i++) {
-      await this.downloadFile(favs[i].url, favs[i].name);
-      if (i < favs.length - 1) await new Promise((r) => setTimeout(r, 500));
+    try {
+      const favs = this.favoritePhotos;
+      for (let i = 0; i < favs.length; i++) {
+        await this.downloadFile(favs[i].url, favs[i].name);
+        if (i < favs.length - 1) await new Promise((r) => setTimeout(r, 500));
+      }
+    } finally {
+      this.downloading.set(false);
     }
-    this.downloading.set(false);
   }
 
   async downloadAllPhotos() {
     if (this.downloadingAll()) return;
     this.downloadingAll.set(true);
-    const photos = this.photos();
-    const albumName = this.album()?.name ?? 'photos';
-    const zip = new JSZip();
-    await Promise.all(
-      photos.map(async (photo) => {
-        const resp = await fetch(photo.url);
-        const blob = await resp.blob();
-        zip.file(photo.name || `${photo.id}.jpg`, blob);
-      })
-    );
-    const zipBlob = await zip.generateAsync({ type: 'blob' });
-    const objUrl = URL.createObjectURL(zipBlob);
-    const a = document.createElement('a');
-    a.href = objUrl;
-    a.download = `${albumName}.zip`;
-    a.click();
-    URL.revokeObjectURL(objUrl);
-    this.downloadingAll.set(false);
+    try {
+      const photos = this.photos();
+      const albumName = this.album()?.name ?? 'photos';
+      const zip = new JSZip();
+      await Promise.all(
+        photos.map(async (photo) => {
+          const resp = await fetch(photo.url);
+          const blob = await resp.blob();
+          zip.file(photo.name || `${photo.id}.jpg`, blob);
+        })
+      );
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+      const objUrl = URL.createObjectURL(zipBlob);
+      const a = document.createElement('a');
+      a.href = objUrl;
+      a.download = `${albumName}.zip`;
+      a.click();
+      URL.revokeObjectURL(objUrl);
+    } finally {
+      this.downloadingAll.set(false);
+    }
   }
 
   private async downloadFile(url: string, name: string) {
