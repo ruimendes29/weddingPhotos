@@ -44,6 +44,7 @@
         </div>
       </div>
     } @else {
+      <div class="sort__row">
       <div class="stage">
         @if (!album()?.faceRecognitionDisabled) {
           <div class="stage__tools">
@@ -75,7 +76,7 @@
           </div>
         }
 
-        <div class="card-stack">
+        <div class="card-stack" [class.card-stack--busy]="savingFace()">
           @for (photo of visibleCards(); track photo.id; let i = $index) {
             <div
               class="card"
@@ -96,6 +97,7 @@
             <div
               class="face"
               [class.face--known]="face.saved"
+              [class.face--saving]="face.saving"
               [class.face--unsure]="!face.saved && face.confidence > 0 && face.confidence < autoTag"
               [style.left.px]="face.cssLeft"
               [style.top.px]="face.cssTop"
@@ -138,7 +140,11 @@
                       (blur)="onFaceInputBlur(face)"
                     />
                     <button type="button" class="face__ok" aria-label="Guardar nome" title="Guardar nome" [disabled]="face.saving || !face.inputValue.trim()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); tagFace(face)">
-                      <app-icon name="check" />
+                      @if (face.saving) {
+                        <span class="spinner face__spin" aria-hidden="true"></span>
+                      } @else {
+                        <app-icon name="check" />
+                      }
                     </button>
                     <button type="button" class="face__ok face__ok--no" aria-label="Não é uma cara" title="Não é uma cara" [disabled]="face.saving" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (click)="$event.stopPropagation(); notAFace(face)">
                       <app-icon name="face-off" />
@@ -174,6 +180,29 @@
         @if (tagError()) {
           <p class="notice notice--error stage__error" role="alert"><app-icon name="alert" /><span>{{ tagError() }}</span></p>
         }
+      </div>
+
+      @if (!album()?.faceRecognitionDisabled) {
+        <aside class="people" aria-label="Pessoas nesta foto">
+          <h2 class="people__title">Nesta foto</h2>
+          @if (photoPeople().length === 0) {
+            <p class="people__empty">Ainda ninguém tem nome nesta foto.</p>
+          } @else {
+            <ul class="people__list">
+              @for (p of photoPeople(); track p.id) {
+                <li class="people__item">
+                  @if (p.thumb) {
+                    <img class="people__avatar" [src]="p.thumb" alt="" />
+                  } @else {
+                    <span class="people__avatar people__avatar--initial" aria-hidden="true">{{ p.name.charAt(0) }}</span>
+                  }
+                  <span class="people__name">{{ p.name }}</span>
+                </li>
+              }
+            </ul>
+          }
+        </aside>
+      }
       </div>
 
       <div class="controls">

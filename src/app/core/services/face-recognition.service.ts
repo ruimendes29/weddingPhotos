@@ -17,6 +17,8 @@ export interface FaceBox {
   width: number;
   height: number;
   descriptor: Float32Array;
+  /** Small JPEG data URL of the face. */
+  thumb: string;
   personId: string | null;
   personName: string | null;
   /** Similarity to the matched person (0 when nobody matched). */
@@ -193,6 +195,7 @@ export class FaceRecognitionService {
         width: f.box.w,
         height: f.box.h,
         descriptor: f.emb,
+        thumb: f.thumb,
         personId: person?.id ?? null,
         personName: person?.name ?? null,
         confidence: person ? m!.similarity : 0,

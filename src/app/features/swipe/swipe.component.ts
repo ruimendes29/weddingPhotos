@@ -22,6 +22,8 @@ interface SwipeFaceBox {
   cssHeight: number;
   /** SFace embedding; null for a box drawn by hand. */
   descriptor: Float32Array | null;
+  /** Face crop as a data URL; null for a box drawn by hand. */
+  thumb: string | null;
   personId: string | null;
   personName: string | null;
   confidence: number;
@@ -164,6 +166,26 @@ export class SwipeComponent implements OnInit, OnDestroy {
   progress(): number {
     const n = this.photos().length;
     return n ? ((this.finished() ? n : this.currentIndex()) / n) * 100 : 0;
+  }
+
+  /** Named people in the current photo, for the side panel. */
+  photoPeople(): { id: string; name: string; thumb: string | null }[] {
+    const people = new Map<string, { id: string; name: string; thumb: string | null }>();
+    for (const f of this.detectedFaces()) {
+      if (f.saved && f.personId && f.personName && !people.get(f.personId)?.thumb) {
+        people.set(f.personId, { id: f.personId, name: f.personName, thumb: f.thumb });
+      }
+    }
+    // Tags without a box on screen (e.g. a hand-drawn box from an earlier visit).
+    for (const t of this.currentPhoto()?.faces ?? []) {
+      if (!people.has(t.personId)) people.set(t.personId, { id: t.personId, name: t.personName, thumb: null });
+    }
+    return [...people.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  /** True while any name is being saved, for the wait cursor. */
+  savingFace(): boolean {
+    return this.detectedFaces().some((f) => f.saving);
   }
 
   categorizedCount(): number {
@@ -373,6 +395,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       width: number;
       height: number;
       descriptor: Float32Array;
+      thumb: string;
       personId: string | null;
       personName: string | null;
       confidence: number;
@@ -392,6 +415,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       cssWidth: Math.round(f.width * scale),
       cssHeight: Math.round(f.height * scale),
       descriptor: f.descriptor,
+      thumb: f.thumb,
       personId: f.personId,
       personName: f.personName,
       confidence: f.confidence,
@@ -524,40 +548,21 @@ export class SwipeComponent implements OnInit, OnDestroy {
       if (!person) {
         person = await firstValueFrom(this.personService.addPerson(tagName, this.albumId));
       }
+      // The writes below don't depend on each other, so they run together.
+      const writes: Promise<unknown>[] = [];
       if (face.descriptor) {
-        await firstValueFrom(this.personService.addSamples(person!.id!, [face.descriptor]));
+        writes.push(firstValueFrom(this.personService.addSamples(person!.id!, [face.descriptor])));
       } else if (face.manual) {
-        // Manually drawn box — try to extract a real descriptor from the region.
-        const photo = this.currentPhoto();
-        const dims = photo?.id ? this.photoDimensions.get(photo.id) : null;
-        if (photo && dims) {
-          const cardEl = document.querySelector('.card.top') as HTMLElement | null;
-          const containerW = cardEl?.clientWidth ?? 340;
-          const containerH = cardEl?.clientHeight ?? 480;
-          const scale = Math.min(containerW / dims.w, containerH / dims.h);
-          const offsetX = (containerW - dims.w * scale) / 2;
-          const offsetY = (containerH - dims.h * scale) / 2;
-          const natX = (face.cssLeft - offsetX) / scale;
-          const natY = (face.cssTop - offsetY) / scale;
-          const natW = face.cssWidth / scale;
-          const natH = face.cssHeight / scale;
-          const regionDescriptor = await this.faceService.findFaceInBox(photo, {
-            x: natX,
-            y: natY,
-            w: natW,
-            h: natH,
-          });
-          if (regionDescriptor) {
-            await firstValueFrom(this.personService.addSamples(person!.id!, [regionDescriptor]));
-          }
-        }
+        // Hand-drawn box: finding the face in it downloads and analyses the photo
+        // again (~1 s), so it learns in the background instead of holding the box.
+        this.learnFromManualBox(face, person!.id!).catch((err) => console.error('[tagFace] sample:', err));
       }
 
       // Renaming a green face: the old person loses this sample, and the photo
       // tag when no other face here is that person.
       const renamedFrom = previousId && previousId !== person!.id ? previousId : null;
       if (renamedFrom && face.descriptor) {
-        await firstValueFrom(this.personService.removeSample(renamedFrom, face.descriptor));
+        writes.push(firstValueFrom(this.personService.removeSample(renamedFrom, face.descriptor)));
       }
       const dropRenamed =
         !!renamedFrom && !this.detectedFaces().some((f) => f !== face && f.saved && f.personId === renamedFrom);
@@ -575,13 +580,10 @@ export class SwipeComponent implements OnInit, OnDestroy {
           newTag,
         ];
         const faceCount = this.detectedFaces().length;
-        await firstValueFrom(this.photoService.updatePhotoFaces(photo.id!, merged, faceCount));
+        writes.push(firstValueFrom(this.photoService.updatePhotoFaces(photo.id!, merged, faceCount)));
+        await Promise.all(writes);
         this.photos.update((arr) =>
-          arr.map((p, i) =>
-            i === this.currentIndex()
-              ? { ...p, faces: merged, faceCount, facesProcessed: true }
-              : p,
-          ),
+          arr.map((p) => (p.id === photo.id ? { ...p, faces: merged, faceCount, facesProcessed: true } : p)),
         );
         // Invalidate cache so undo shows the updated tags
         this.faceCache.delete(photo.id!);
@@ -645,6 +647,28 @@ export class SwipeComponent implements OnInit, OnDestroy {
     if (!face.pinned && !face.inputFocused && !face.showSuggestions) {
       face.hovered = false;
       this.detectedFaces.update((f) => [...f]);
+    }
+  }
+
+  /** Adds a sample from the face found inside a hand-drawn box, if there is one. */
+  private async learnFromManualBox(face: SwipeFaceBox, personId: string) {
+    const photo = this.currentPhoto();
+    const dims = photo?.id ? this.photoDimensions.get(photo.id) : null;
+    if (!photo || !dims) return;
+    const cardEl = document.querySelector('.card.top') as HTMLElement | null;
+    const containerW = cardEl?.clientWidth ?? 340;
+    const containerH = cardEl?.clientHeight ?? 480;
+    const scale = Math.min(containerW / dims.w, containerH / dims.h);
+    const offsetX = (containerW - dims.w * scale) / 2;
+    const offsetY = (containerH - dims.h * scale) / 2;
+    const regionDescriptor = await this.faceService.findFaceInBox(photo, {
+      x: (face.cssLeft - offsetX) / scale,
+      y: (face.cssTop - offsetY) / scale,
+      w: face.cssWidth / scale,
+      h: face.cssHeight / scale,
+    });
+    if (regionDescriptor) {
+      await firstValueFrom(this.personService.addSamples(personId, [regionDescriptor]));
     }
   }
 
@@ -807,6 +831,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       cssWidth: Math.round(box.width),
       cssHeight: Math.round(box.height),
       descriptor: null,
+      thumb: null,
       personId: null,
       personName: null,
       confidence: 0,
