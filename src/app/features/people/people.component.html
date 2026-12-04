@@ -2,125 +2,168 @@
   <app-topbar heading="Pessoas" [back]="'/album/' + albumId" />
 
   <main class="container people">
-    <section class="people__intro">
-      <p class="people__lede">
-        Dá um nome a cada pessoa e junta duas a cinco fotos em que a cara se veja bem. Depois a app reconhece-a nas fotos do álbum.
-      </p>
-      <form class="add" (ngSubmit)="addPerson()">
-        <label class="sr-only" for="person-name">Nome da pessoa</label>
-        <input
-          id="person-name"
-          class="input"
-          type="text"
-          placeholder="Nome da pessoa"
-          autocomplete="off"
-          [(ngModel)]="newPersonName"
-          name="personName"
-          maxlength="60"
-          [disabled]="addingPerson()"
-        />
-        <button class="btn btn--primary add__btn" type="submit" [disabled]="!newPersonName.trim() || addingPerson()">
-          <app-icon name="plus" /> Juntar pessoa
-        </button>
-      </form>
-      <p class="people__models" aria-live="polite">
-        @if (modelsLoading()) {
-          <span class="spinner spinner--sm" aria-hidden="true"></span> A preparar o reconhecimento de caras…
-        } @else if (modelsReady()) {
-          <app-icon name="check" /> Reconhecimento de caras pronto
+    @if (album()?.faceRecognitionDisabled) {
+      <div class="notice notice--warn">
+        <app-icon name="face-off" />
+        <span>O reconhecimento de caras está desligado neste álbum.</span>
+        <button type="button" class="btn btn--sm" (click)="enableRecognition()">Ligar</button>
+      </div>
+    }
+
+    <section class="scan">
+      <div class="scan__head">
+        <div class="grow">
+          <h2 class="scan__title">Analisar as fotos</h2>
+          <p class="scan__text">
+            Cada foto é analisada uma vez, num processo à parte: a app continua a responder enquanto isso.
+            As caras ficam guardadas só neste browser; os nomes ficam no álbum.
+          </p>
+        </div>
+        @if (scanning()) {
+          <button type="button" class="btn scan__btn" (click)="stopScan()"><app-icon name="x" /> Parar</button>
+        } @else {
+          <button
+            type="button"
+            class="btn btn--primary scan__btn"
+            (click)="startScan()"
+            [disabled]="loading() || !!album()?.faceRecognitionDisabled || scannedCount() >= photos().length"
+          >
+            <app-icon name="search" /> Analisar fotos
+          </button>
         }
-      </p>
+      </div>
+
+      <div class="scan__status" aria-live="polite">
+        @if (progress(); as p) {
+          @if (p.running) {
+            <p>{{ p.done }} de {{ p.total }} fotos analisadas agora @if (p.errors) {<span class="scan__err">, {{ p.errors }} com erro</span>}</p>
+            <div class="progress"><div [style.width.%]="p.total ? (p.done / p.total) * 100 : 0"></div></div>
+          }
+        }
+        @if (!scanning()) {
+          <p>{{ scannedCount() }} de {{ photos().length }} fotos analisadas neste browser, {{ faceCount() }} caras encontradas.</p>
+        }
+      </div>
     </section>
 
-    @if (uploadError()) {
-      <div class="notice notice--warn" role="alert">
-        <app-icon name="alert" /><span>{{ uploadError() }}</span>
-        <button type="button" class="btn btn--icon btn--quiet btn--sm" aria-label="Fechar aviso" (click)="uploadError.set(null)">
+    @if (message()) {
+      <div class="notice notice--ok" role="status">
+        <app-icon name="check" /><span>{{ message() }}</span>
+        <button type="button" class="btn btn--icon btn--quiet btn--sm" aria-label="Fechar aviso" (click)="message.set(null)">
           <app-icon name="x" />
         </button>
       </div>
     }
 
-    @if (loading()) {
-      <div class="state"><div class="spinner"></div><p>A carregar…</p></div>
-    } @else if (persons().length === 0) {
-      <div class="state">
-        <p class="state__title">Ainda não há pessoas</p>
-        <p class="state__text">Junta alguém acima. Também podes dar nomes às caras enquanto classificas as fotos.</p>
+    <section class="block">
+      <div class="block__head">
+        <h2 class="block__title">Caras por identificar</h2>
+        @if (grouping()) {
+          <span class="block__note"><span class="spinner spinner--sm" aria-hidden="true"></span> A agrupar…</span>
+        }
       </div>
-    } @else {
-      <ul class="persons">
-        @for (person of persons(); track person.id) {
-          <li class="person">
-            <div class="person__faces">
-              @for (photo of personPhotos(person.id!); track photo.id) {
-                <img [src]="thumbnailUrl(photo.url)" alt="" loading="lazy" />
-              } @empty {
-                <span class="person__noface"><app-icon name="face" /></span>
-              }
-            </div>
-            <div class="person__body">
-              <h2 class="person__name">{{ person.name }}</h2>
-              <p class="person__meta">
-                {{ personPhotoCount(person.id!) }} {{ personPhotoCount(person.id!) === 1 ? 'foto' : 'fotos' }} no álbum,
-                {{ person.descriptors.length }} {{ person.descriptors.length === 1 ? 'cara de referência' : 'caras de referência' }}
-              </p>
-            </div>
-            <div class="person__actions">
-              <input
-                [id]="'ref-input-' + person.id"
-                type="file"
-                accept="image/*"
-                multiple
-                hidden
-                (change)="onReferenceFiles($event, person)"
-                [disabled]="uploadingFor() === person.id"
-              />
-              <button
-                type="button"
-                class="btn btn--sm person__add"
-                (click)="triggerReferenceUpload(person.id!)"
-                [disabled]="uploadingFor() === person.id || !modelsReady()"
-              >
-                @if (uploadingFor() === person.id) {
-                  <span class="spinner spinner--sm" aria-hidden="true"></span> A analisar
-                } @else {
-                  <app-icon name="plus" /> Fotos de referência
+      <p class="block__text">Caras parecidas ficam no mesmo grupo. Dá um nome ao grupo e a app marca essa pessoa em todas as fotos onde a reconhece.</p>
+
+      @if (visibleGroups().length === 0) {
+        <p class="block__empty">
+          @if (scannedCount() === 0) {
+            Analisa as fotos para ver aqui as caras.
+          } @else if (!grouping()) {
+            Não há caras repetidas sem nome.
+          }
+        </p>
+      } @else {
+        <datalist id="person-names">
+          @for (p of persons(); track p.id) {
+            <option [value]="p.name"></option>
+          }
+        </datalist>
+        <ul class="groups">
+          @for (group of visibleGroups(); track group.id) {
+            <li class="group">
+              <div class="group__faces">
+                @for (face of group.faces.slice(0, 8); track face.key) {
+                  <img [src]="face.thumb" alt="" />
                 }
-              </button>
+              </div>
+              <p class="group__meta">{{ group.photoCount }} {{ group.photoCount === 1 ? 'foto' : 'fotos' }}</p>
+              <form class="group__form" (ngSubmit)="nameGroup(group)">
+                <label class="sr-only" [for]="'g-' + group.id">Nome desta pessoa</label>
+                <input
+                  class="input"
+                  [id]="'g-' + group.id"
+                  [name]="'g-' + group.id"
+                  list="person-names"
+                  placeholder="Quem é?"
+                  autocomplete="off"
+                  [(ngModel)]="names[group.id]"
+                  [disabled]="savingGroup() === group.id"
+                />
+                <button type="submit" class="btn btn--primary group__save" [disabled]="!names[group.id]?.trim() || !!savingGroup()">
+                  @if (savingGroup() === group.id) {
+                    <span class="spinner spinner--sm" aria-hidden="true"></span>
+                  } @else {
+                    <app-icon name="check" />
+                  }
+                  Guardar
+                </button>
+                <button type="button" class="btn btn--icon btn--quiet" aria-label="Esconder este grupo" title="Esconder este grupo" (click)="ignoreGroup(group)">
+                  <app-icon name="eye-off" />
+                </button>
+              </form>
+            </li>
+          }
+        </ul>
+        @if (hiddenGroupCount() > 0) {
+          <button type="button" class="btn groups__more" (click)="groupLimit.set(groupLimit() + 12)">
+            Mostrar mais grupos ({{ hiddenGroupCount() }})
+          </button>
+        }
+      }
+    </section>
+
+    <section class="block">
+      <div class="block__head">
+        <h2 class="block__title">Pessoas</h2>
+        @if (persons().length > 0) {
+          <button type="button" class="btn btn--sm block__action" (click)="retag()" [disabled]="tagging() || scannedCount() === 0">
+            @if (tagging()) {
+              <span class="spinner spinner--sm" aria-hidden="true"></span>
+            } @else {
+              <app-icon name="refresh" />
+            }
+            Atualizar etiquetas
+          </button>
+        }
+      </div>
+
+      @if (persons().length === 0) {
+        <p class="block__empty">Ainda não há pessoas. Dá um nome a um grupo acima ou às caras enquanto classificas.</p>
+      } @else {
+        <ul class="persons">
+          @for (person of persons(); track person.id) {
+            <li class="person">
+              <div class="person__faces">
+                @for (thumb of personFaces().get(person.id!) ?? []; track $index) {
+                  <img [src]="thumb" alt="" />
+                } @empty {
+                  <span class="person__noface"><app-icon name="face" /></span>
+                }
+              </div>
+              <div class="person__body">
+                <h3 class="person__name">{{ person.name }}</h3>
+                <p class="person__meta">
+                  Marcada em {{ photoCount(person.id!) }} {{ photoCount(person.id!) === 1 ? 'foto' : 'fotos' }},
+                  {{ person.samples.length }} {{ person.samples.length === 1 ? 'cara de referência' : 'caras de referência' }}
+                </p>
+              </div>
               <button type="button" class="btn btn--sm btn--icon btn--quiet" [attr.aria-label]="'Apagar ' + person.name" (click)="deletePerson(person)">
                 <app-icon name="trash" />
               </button>
-            </div>
-          </li>
-        }
-      </ul>
-
-      <section class="scan">
-        <h2 class="scan__title">Procurar caras no álbum</h2>
-        <p class="scan__text">
-          Compara as fotos do álbum com as pessoas desta lista e põe as etiquetas sozinha. Pode demorar alguns minutos; deixa esta página aberta.
-        </p>
-        @if (processing()) {
-          <div class="scan__progress" aria-live="polite">
-            <p>
-              {{ processDone() }} de {{ processTotal() }} fotos analisadas
-              @if (processErrors() > 0) {
-                <span class="scan__err">, {{ processErrors() }} com erro</span>
-              }
-            </p>
-            <div class="progress"><div [style.width.%]="processTotal() > 0 ? (processDone() / processTotal()) * 100 : 0"></div></div>
-          </div>
-        }
-        <div class="scan__actions">
-          <button type="button" class="btn btn--primary" (click)="processAllPhotos()" [disabled]="processing() || !modelsReady()">
-            <app-icon name="search" /> Analisar as fotos novas
-          </button>
-          <button type="button" class="btn" (click)="reprocessAllPhotos()" [disabled]="processing() || !modelsReady()">
-            <app-icon name="refresh" /> Analisar todas outra vez
-          </button>
-        </div>
-      </section>
-    }
+            </li>
+          }
+        </ul>
+      }
+    </section>
   </main>
 </div>

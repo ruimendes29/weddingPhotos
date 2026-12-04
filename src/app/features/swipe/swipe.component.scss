@@ -49,18 +49,6 @@
   margin-top: 8px;
 }
 
-.scan {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: min(320px, 100%);
-  font-variant-numeric: tabular-nums;
-}
-
-.scan__err {
-  color: var(--danger);
-  font-size: 14px;
-}
 
 // ── Stage ──────────────────────────────────────────────────────────────────
 .stage {

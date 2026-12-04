@@ -17,16 +17,20 @@ import {
 import { Auth } from '@angular/fire/auth';
 import { Observable, from } from 'rxjs';
 import { map } from 'rxjs/operators';
+import { decodeEmbedding, encodeEmbedding } from '../faces/face-math';
 
 export interface Person {
   id?: string;
   name: string;
   albumId: string;
   ownerId: string;
-  descriptors: number[][];
-  referencePhotoUrls: string[];
+  /** SFace embeddings of faces confirmed as this person. */
+  samples: Float32Array[];
   createdAt: any;
 }
+
+/** Older samples are dropped beyond this; matching uses the best single sample. */
+const MAX_SAMPLES = 40;
 
 @Injectable({ providedIn: 'root' })
 export class PersonService {
@@ -47,12 +51,14 @@ export class PersonService {
     return this.snapshots$<any>(q).pipe(
       map((persons) =>
         persons.map((p: any) => ({
-          ...p,
-          // Descriptors are stored as JSON strings to avoid Firestore's
-          // nested-array restriction; parse them back to number[][].
-          descriptors: (p.descriptors ?? []).map((d: string | number[]) =>
-            typeof d === 'string' ? JSON.parse(d) : d
-          ),
+          id: p.id,
+          name: p.name,
+          albumId: p.albumId,
+          ownerId: p.ownerId,
+          createdAt: p.createdAt,
+          // Base64 Float32 strings: Firestore forbids nested arrays. The old
+          // face-api `descriptors` field is a different model and is ignored.
+          samples: (p.sfaceSamples ?? []).map(decodeEmbedding),
         }) as Person)
       )
     );
@@ -65,8 +71,7 @@ export class PersonService {
         name,
         albumId,
         ownerId: uid,
-        descriptors: [],
-        referencePhotoUrls: [],
+        sfaceSamples: [],
         createdAt: serverTimestamp(),
       })
     ).pipe(
@@ -75,8 +80,7 @@ export class PersonService {
         name,
         albumId,
         ownerId: uid,
-        descriptors: [],
-        referencePhotoUrls: [],
+        samples: [],
         createdAt: null,
       } as Person))
     );
@@ -86,18 +90,19 @@ export class PersonService {
     return from(deleteDoc(doc(this.firestore, 'persons', personId)));
   }
 
-  addDescriptor(personId: string, descriptor: number[], referencePhotoUrl: string): Observable<void> {
+  addSamples(personId: string, embeddings: Float32Array[]): Observable<void> {
     const docRef = doc(this.firestore, 'persons', personId);
-    // Serialize the descriptor as a JSON string — Firestore forbids nested arrays.
-    const serialized = JSON.stringify(descriptor);
     return from(
       getDoc(docRef).then((snap) => {
         const data = snap.data() as any;
-        const descriptors = [...(data.descriptors ?? []), serialized];
-        const referencePhotoUrls = [...(data.referencePhotoUrls ?? []), referencePhotoUrl];
-        return updateDoc(docRef, { descriptors, referencePhotoUrls });
+        const sfaceSamples = [...(data?.sfaceSamples ?? []), ...embeddings.map(encodeEmbedding)].slice(-MAX_SAMPLES);
+        return updateDoc(docRef, { sfaceSamples });
       })
     );
+  }
+
+  rename(personId: string, name: string): Observable<void> {
+    return from(updateDoc(doc(this.firestore, 'persons', personId), { name }));
   }
 
   private snapshots$<T>(q: Query): Observable<T[]> {

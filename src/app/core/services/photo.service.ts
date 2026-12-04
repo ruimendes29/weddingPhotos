@@ -341,6 +341,15 @@ export class PhotoService {
     );
   }
 
+  /** Writes face tags for many photos at once (only the photos that changed). */
+  setManyPhotoFaces(updates: { id: string; faces: FaceTag[]; faceCount: number }[]): Observable<void> {
+    return from(
+      this.commitInChunks(
+        updates.map((u) => ({ id: u.id, data: { faces: u.faces, faceCount: u.faceCount, facesProcessed: true } })),
+      ),
+    );
+  }
+
   /** Firestore batches are limited to 500 writes. */
   private async commitInChunks(updates: { id: string; data: Partial<Photo> }[]): Promise<void> {
     for (let i = 0; i < updates.length; i += 450) {

@@ -6,8 +6,7 @@
     "start": "ng serve",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
-    "test": "ng test",
-    "postinstall": "node -e \"const fs=require('fs'); const src='node_modules/@vladmandic/face-api/model'; const dest='public/models'; if(fs.existsSync(src)){fs.cpSync(src,dest,{recursive:true});console.log('Face-api models copied to public/models')}\""
+    "test": "ng test"
   },
   "private": true,
   "packageManager": "npm@11.6.2",
@@ -19,9 +18,9 @@
     "@angular/forms": "^21.2.0",
     "@angular/platform-browser": "^21.2.0",
     "@angular/router": "^21.2.0",
-    "@vladmandic/face-api": "^1.7.15",
     "firebase": "12.11.0",
     "jszip": "3.10.1",
+    "onnxruntime-web": "^1.31.1",
     "rxjs": "~7.8.0",
     "tslib": "^2.3.0"
   },

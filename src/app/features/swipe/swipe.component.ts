@@ -11,7 +11,7 @@ import {
   FaceTag,
 } from '../../core/services/photo.service';
 import { PersonService, Person } from '../../core/services/person.service';
-import { FaceRecognitionService } from '../../core/services/face-recognition.service';
+import { AUTO_TAG, FaceRecognitionService } from '../../core/services/face-recognition.service';
 import { TopbarComponent } from '../../shared/components/topbar/topbar.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 
@@ -20,7 +20,8 @@ interface SwipeFaceBox {
   cssTop: number;
   cssWidth: number;
   cssHeight: number;
-  descriptor: number[];
+  /** SFace embedding; null for a box drawn by hand. */
+  descriptor: Float32Array | null;
   personId: string | null;
   personName: string | null;
   confidence: number;
@@ -63,18 +64,13 @@ export class SwipeComponent implements OnInit, OnDestroy {
   detectedFaces = signal<SwipeFaceBox[]>([]);
   detectingFaces = signal(false);
 
+  readonly autoTag = AUTO_TAG;
   faceInputFocused = false;
   private faceCache = new Map<string, SwipeFaceBox[]>();
   private loadingSet = new Set<string>();
   private detectionVersion = 0;
   private photoDimensions = new Map<string, { w: number; h: number }>();
   tagError = signal<string | null>(null);
-
-  // Scan state
-  scanning = signal(false);
-  scanTotal = signal(0);
-  scanDone = signal(0);
-  scanErrors = signal(0);
 
   // Drag state
   isDragging = signal(false);
@@ -331,33 +327,6 @@ export class SwipeComponent implements OnInit, OnDestroy {
     this.triggerFaceDetection();
   }
 
-  async scanAllPhotos() {
-    const persons = this.persons();
-    if (persons.every((p) => p.descriptors.length === 0)) {
-      alert('Ainda não há caras de referência. Identifica algumas pessoas enquanto classificas.');
-      return;
-    }
-    this.scanning.set(true);
-    this.scanDone.set(0);
-    this.scanErrors.set(0);
-    const photos = this.photos();
-    this.scanTotal.set(photos.length);
-    for (const photo of photos) {
-      try {
-        const result = await this.faceService.processPhoto(photo.url, persons);
-        await firstValueFrom(
-          this.photoService.updatePhotoFaces(photo.id!, result.faces, result.faceCount),
-        );
-        this.faceCache.delete(photo.id!);
-        this.scanDone.update((v) => v + 1);
-      } catch {
-        this.scanErrors.update((v) => v + 1);
-        this.scanDone.update((v) => v + 1);
-      }
-    }
-    this.scanning.set(false);
-  }
-
   // ── Face detection ─────────────────────────────────────────────────────────
 
   private triggerFaceDetection() {
@@ -395,7 +364,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       y: number;
       width: number;
       height: number;
-      descriptor: number[];
+      descriptor: Float32Array;
       personId: string | null;
       personName: string | null;
       confidence: number;
@@ -418,8 +387,8 @@ export class SwipeComponent implements OnInit, OnDestroy {
       personId: f.personId,
       personName: f.personName,
       confidence: f.confidence,
-      saved: f.confidence >= 0.75,
-      inputValue: f.confidence > 0 && f.confidence < 0.75 ? (f.personName ?? '') : '',
+      saved: f.confidence >= AUTO_TAG,
+      inputValue: f.confidence > 0 && f.confidence < AUTO_TAG ? (f.personName ?? '') : '',
       saving: false,
       showSuggestions: false,
       suggestions: [],
@@ -438,7 +407,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
     if (isCurrentPhoto) this.detectingFaces.set(true);
     try {
       const { faces, naturalWidth, naturalHeight } = await this.faceService.detectFacesForTagging(
-        photo.url,
+        photo,
         this.persons(),
       );
       // Discard if persons were updated while we were detecting (stale data).
@@ -468,7 +437,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
         this.detectingFaces.set(false);
       }
 
-      // Persist auto-matched faces (confidence >= 0.75) to Firestore so they
+      // Persist auto-matched faces (confidence >= AUTO_TAG) to Firestore so they
       // are queryable via the person filter in the album view.
       const autoMatched: FaceTag[] = boxes
         .filter((b) => b.saved && b.personId && b.personName)
@@ -540,10 +509,8 @@ export class SwipeComponent implements OnInit, OnDestroy {
       if (!person) {
         person = await firstValueFrom(this.personService.addPerson(tagName, this.albumId));
       }
-      if (face.descriptor.length > 0) {
-        await firstValueFrom(
-          this.personService.addDescriptor(person!.id!, face.descriptor, '(tagged in swipe)'),
-        );
+      if (face.descriptor) {
+        await firstValueFrom(this.personService.addSamples(person!.id!, [face.descriptor]));
       } else if (face.manual) {
         // Manually drawn box — try to extract a real descriptor from the region.
         const photo = this.currentPhoto();
@@ -559,17 +526,14 @@ export class SwipeComponent implements OnInit, OnDestroy {
           const natY = (face.cssTop - offsetY) / scale;
           const natW = face.cssWidth / scale;
           const natH = face.cssHeight / scale;
-          const regionDescriptor = await this.faceService.extractDescriptorFromRegion(
-            photo.url,
-            natX,
-            natY,
-            natW,
-            natH,
-          );
+          const regionDescriptor = await this.faceService.findFaceInBox(photo, {
+            x: natX,
+            y: natY,
+            w: natW,
+            h: natH,
+          });
           if (regionDescriptor) {
-            await firstValueFrom(
-              this.personService.addDescriptor(person!.id!, regionDescriptor, '(drawn region)'),
-            );
+            await firstValueFrom(this.personService.addSamples(person!.id!, [regionDescriptor]));
           }
         }
       }
@@ -608,14 +572,14 @@ export class SwipeComponent implements OnInit, OnDestroy {
         // completes and delivers updated boxes.
         // Manual boxes use cssLeft/cssTop as the unique key since descriptor is empty.
         const isManual = face.manual;
-        const d0 = face.descriptor[0],
-          d1 = face.descriptor[1];
+        const d0 = face.descriptor?.[0],
+          d1 = face.descriptor?.[1];
         const mLeft = face.cssLeft,
           mTop = face.cssTop;
         this.detectedFaces.update((current) => {
           const i = isManual
             ? current.findIndex((f) => f.manual && f.cssLeft === mLeft && f.cssTop === mTop)
-            : current.findIndex((f) => f.descriptor[0] === d0 && f.descriptor[1] === d1);
+            : current.findIndex((f) => !!f.descriptor && f.descriptor[0] === d0 && f.descriptor[1] === d1);
           if (i !== -1) {
             const arr = [...current];
             arr[i] = {
@@ -765,7 +729,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
       cssTop: Math.round(box.top),
       cssWidth: Math.round(box.width),
       cssHeight: Math.round(box.height),
-      descriptor: [],
+      descriptor: null,
       personId: null,
       personName: null,
       confidence: 0,

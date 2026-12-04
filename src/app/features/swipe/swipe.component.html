@@ -35,20 +35,10 @@
         <p class="state__title">Chegaste ao fim</p>
         <p class="state__text">{{ categorizedCount() }} de {{ photos().length }} fotos têm categoria.</p>
 
-        @if (scanning()) {
-          <div class="scan">
-            <p>A procurar caras… {{ scanDone() }} / {{ scanTotal() }}</p>
-            <div class="progress"><div [style.width.%]="scanTotal() > 0 ? (scanDone() / scanTotal()) * 100 : 0"></div></div>
-            @if (scanErrors() > 0) {
-              <p class="scan__err">{{ scanErrors() }} fotos não foram analisadas.</p>
-            }
-          </div>
-        }
-
         <div class="state__actions">
           <button type="button" class="btn" (click)="restart()"><app-icon name="refresh" /> Voltar ao início</button>
-          @if (persons().length > 0) {
-            <button type="button" class="btn" (click)="scanAllPhotos()" [disabled]="scanning()"><app-icon name="face" /> Procurar caras no álbum</button>
+          @if (!album()?.faceRecognitionDisabled) {
+            <a class="btn" [routerLink]="['/people', albumId]"><app-icon name="users" /> Pessoas</a>
           }
           <a class="btn btn--primary" [routerLink]="['/album', albumId]">Ver o álbum</a>
         </div>
@@ -96,7 +86,7 @@
             <div
               class="face"
               [class.face--known]="face.saved"
-              [class.face--unsure]="!face.saved && face.confidence > 0 && face.confidence < 0.75"
+              [class.face--unsure]="!face.saved && face.confidence > 0 && face.confidence < autoTag"
               [style.left.px]="face.cssLeft"
               [style.top.px]="face.cssTop"
               [style.width.px]="face.cssWidth"

@@ -2,6 +2,7 @@ import { Component, inject, signal, OnInit, DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { take } from 'rxjs/operators';
+import { firstValueFrom } from 'rxjs';
 import JSZip from 'jszip';
 import { PhotoService, Photo, Album } from '../../core/services/photo.service';
 import { PersonService } from '../../core/services/person.service';
@@ -307,19 +308,17 @@ export class UploadComponent implements OnInit {
     return this.items().filter((i) => i.status === 'error').length;
   }
 
+  /** Finds faces in a new photo in the background and tags the people it already knows. */
   private processUploadedPhotoInBackground(photo: Photo): void {
     if (this.album?.faceRecognitionDisabled) return;
-    this.personService
-      .getPersonsByAlbum(this.albumId)
-      .pipe(take(1))
-      .subscribe(async (persons) => {
-        if (persons.length === 0 || persons.every((p) => p.descriptors.length === 0)) return;
-        try {
-          const result = await this.faceService.processPhoto(photo.url, persons);
-          this.photoService.updatePhotoFaces(photo.id!, result.faces, result.faceCount).subscribe();
-        } catch {
-          // silent — face processing is best-effort
-        }
-      });
+    this.faceService
+      .scanPhoto(photo)
+      .then(async (scan) => {
+        if (!scan.faces.length) return;
+        const persons = await firstValueFrom(this.personService.getPersonsByAlbum(this.albumId));
+        const faces = this.faceService.tagsFor(scan, persons);
+        await firstValueFrom(this.photoService.updatePhotoFaces(photo.id!, faces, scan.faces.length));
+      })
+      .catch(() => undefined); // best-effort: the People page can scan it again
   }
 }

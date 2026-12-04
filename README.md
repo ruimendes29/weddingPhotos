@@ -12,7 +12,7 @@ Em produção: <https://wedding-photos-iota-ten.vercel.app>
 - **Visibilidade**: uma foto aparece aos convidados quando tem pelo menos uma categoria que não está escondida. Sem categoria, fica privada.
 - **Partilhar**: um link principal com todas as fotos visíveis e outros links só com algumas categorias.
 - **Galeria pública** (sem login), em português ou inglês: favoritas guardadas no dispositivo, download de uma foto, das favoritas ou de todas num `.zip`.
-- **Reconhecimento de caras** opcional por álbum (face-api.js no browser): nomes dados às caras enquanto se classifica e filtro por pessoa no álbum.
+- **Reconhecimento de caras** opcional por álbum, todo no browser: as caras parecidas aparecem em grupos, dá-se o nome uma vez e a pessoa fica marcada em todas as fotos onde é reconhecida. Também se dão nomes às caras enquanto se classifica, e o álbum filtra por pessoa.
 
 ## Tecnologia
 
@@ -22,7 +22,7 @@ Em produção: <https://wedding-photos-iota-ten.vercel.app>
 | Login | Firebase Authentication (email e palavra-passe) |
 | Dados | Cloud Firestore |
 | Imagens | Cloudinary (upload unsigned a partir do browser) |
-| Caras | face-api.js, modelos em `public/models/` |
+| Caras | ONNX Runtime Web num Web Worker, modelos YuNet e SFace do OpenCV Zoo em `public/models/opencv/` |
 | Alojamento | Vercel (deploy a cada push no `main`) |
 | Testes | Vitest via `ng test` |
 
@@ -91,6 +91,19 @@ vercel.json                                # build e rewrites no Vercel
 | `/swipe/:albumId` | Classificar |
 | `/people/:albumId` | Pessoas |
 | `/gallery/:token` | Galeria pública, sem login |
+
+## Reconhecimento de caras
+
+Corre num Web Worker (`src/app/core/faces/face.worker.ts`), por isso a página não bloqueia enquanto analisa.
+
+1. **Deteção**: o YuNet procura caras e cinco pontos (olhos, nariz, cantos da boca). Este modelo só aceita 640×640, por isso cada foto é analisada inteira e em quatro recortes sobrepostos, para encontrar caras pequenas em fotos de grupo.
+2. **Identidade**: cada cara é alinhada pelos cinco pontos e o SFace transforma-a num vetor de 128 números. Duas caras são da mesma pessoa quando a semelhança (cosseno) entre os vetores é de pelo menos 0,363; a partir de 0,5 a etiqueta é posta sem perguntar.
+3. **Cache**: cada foto é analisada uma só vez e o resultado fica no IndexedDB deste browser. Noutro computador, as fotos voltam a ser analisadas.
+4. **Pessoas**: no Firestore só ficam os nomes, alguns vetores de referência por pessoa e as etiquetas das fotos. Reconhecer as pessoas de novo, depois de dar um nome, são só contas sobre a cache e demora segundos.
+
+Num portátil recente, a análise leva cerca de meio segundo por foto, contando com o download.
+
+Modelos: [YuNet](https://huggingface.co/opencv/face_detection_yunet) (MIT) e [SFace](https://huggingface.co/opencv/face_recognition_sface) (Apache 2.0); as licenças estão ao lado dos ficheiros.
 
 ## Design
 

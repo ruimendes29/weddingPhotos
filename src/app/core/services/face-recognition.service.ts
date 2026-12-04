@@ -1,188 +1,226 @@
-import { Injectable } from '@angular/core';
-import * as faceapi from '@vladmandic/face-api';
-import { FaceTag } from './photo.service';
+import { Injectable, inject, signal } from '@angular/core';
+import { firstValueFrom } from 'rxjs';
+import { PhotoService, Photo, FaceTag } from './photo.service';
 import { Person } from './person.service';
+import { cloudinaryUrl } from '../../shared/utils/cloudinary.util';
+import { AUTO_TAG, Box, ClusterInput, SAME_PERSON, bestMatch } from '../faces/face-math';
+import type { WorkerCommand, WorkerRequest, WorkerResponse, WorkerScan } from '../faces/face-protocol';
+import { FaceScan, SCAN_VERSION, getAlbumScans, getScan, putScan } from '../faces/face-store';
 
+export { AUTO_TAG, SAME_PERSON } from '../faces/face-math';
+export type { FaceScan } from '../faces/face-store';
+
+/** A detected face with its best person match, in pixels of the analysed image. */
 export interface FaceBox {
-  x: number; y: number; width: number; height: number;
-  descriptor: number[];
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+  descriptor: Float32Array;
   personId: string | null;
   personName: string | null;
+  /** Similarity to the matched person (0 when nobody matched). */
   confidence: number;
 }
 
+export interface ScanProgress {
+  albumId: string;
+  done: number;
+  total: number;
+  errors: number;
+  running: boolean;
+}
+
+type Pending = { resolve: (v: any) => void; reject: (e: Error) => void };
+
 @Injectable({ providedIn: 'root' })
 export class FaceRecognitionService {
-  private modelsLoaded = false;
-  private loadingPromise: Promise<void> | null = null;
+  private photoService = inject(PhotoService);
+  private worker?: Worker;
+  private seq = 0;
+  private pending = new Map<number, Pending>();
+  private stopRequested = false;
+  /** Scans in flight per photo, so two callers never analyse the same photo twice. */
+  private inFlight = new Map<string, Promise<FaceScan>>();
 
-  async loadModels(): Promise<void> {
-    if (this.modelsLoaded) return;
-    if (this.loadingPromise) return this.loadingPromise;
-    this.loadingPromise = (async () => {
-      const MODEL_URL = '/models';
-      await Promise.all([
-        faceapi.nets.ssdMobilenetv1.loadFromUri(MODEL_URL),
-        faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
-        faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL),
-      ]);
-      this.modelsLoaded = true;
-    })();
-    return this.loadingPromise;
-  }
+  // At most four photos downloading/analysing at once, however many callers ask:
+  // enough to hide download time behind the ~0.3 s analysis, and memory stays flat
+  // when, say, 160 uploads all want a scan.
+  private slots = 4;
+  private waiters: (() => void)[] = [];
 
-  private loadImage(url: string): Promise<HTMLImageElement> {
-    return new Promise((resolve, reject) => {
-      const img = new Image();
-      img.crossOrigin = 'anonymous';
-      img.onload = () => resolve(img);
-      img.onerror = reject;
-      img.src = url;
+  /** Album-wide scan state; lives in the service so it survives page changes. */
+  progress = signal<ScanProgress | null>(null);
+
+  private call<T>(msg: WorkerCommand): Promise<T> {
+    if (!this.worker) {
+      this.worker = new Worker(new URL('../faces/face.worker', import.meta.url), { type: 'module' });
+      this.worker.onmessage = ({ data }: MessageEvent<WorkerResponse>) => {
+        const p = this.pending.get(data.id);
+        if (!p) return;
+        this.pending.delete(data.id);
+        data.ok ? p.resolve(data.result) : p.reject(new Error(data.error));
+      };
+    }
+    const id = ++this.seq;
+    return new Promise<T>((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.worker!.postMessage({ ...msg, id } as WorkerRequest);
     });
   }
 
-  /**
-   * Extract a single face descriptor from a reference photo.
-   * Returns null if no face is detected.
-   */
-  async extractDescriptor(imageUrl: string): Promise<number[] | null> {
-    await this.loadModels();
-    const img = await this.loadImage(imageUrl);
-    const detection = await faceapi
-      .detectSingleFace(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
-      .withFaceLandmarks()
-      .withFaceDescriptor();
-    return detection ? Array.from(detection.descriptor) : null;
+  /** Loads the models in the worker ahead of the first photo. */
+  warm(): Promise<void> {
+    return this.call({ type: 'warm' });
   }
 
-  /**
-   * Extract a descriptor from a specific box region of an image.
-   * Crops the region onto a canvas then runs single-face detection.
-   * Uses a lower minConfidence (0.3) because the crop is already centred on the face.
-   * Returns null if no face is detected in the region.
-   */
-  async extractDescriptorFromRegion(
-    imageUrl: string,
-    x: number, y: number, width: number, height: number
-  ): Promise<number[] | null> {
-    await this.loadModels();
-    const img = await this.loadImage(imageUrl);
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(width);
-    canvas.height = Math.round(height);
-    const ctx = canvas.getContext('2d')!;
-    ctx.drawImage(img, Math.round(x), Math.round(y), Math.round(width), Math.round(height), 0, 0, canvas.width, canvas.height);
-    const detection = await faceapi
-      .detectSingleFace(canvas, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.3 }))
-      .withFaceLandmarks()
-      .withFaceDescriptor();
-    return detection ? Array.from(detection.descriptor) : null;
+  // Same variant the swipe card and lightbox show: often already cached, and no
+  // extra Cloudinary transformation per photo.
+  private scanSource(photo: Photo): string {
+    return cloudinaryUrl(photo.url, 'large');
   }
 
-  /**
-   * Detect all faces in a photo and match against known persons.
-   * Returns matched face tags and total face count.
-   */
-  async processPhoto(
-    imageUrl: string,
-    persons: Person[]
-  ): Promise<{ faces: FaceTag[]; faceCount: number }> {
-    await this.loadModels();
-    const img = await this.loadImage(imageUrl);
-    const detections = await faceapi
-      .detectAllFaces(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
-      .withFaceLandmarks()
-      .withFaceDescriptors();
-
-    const faceCount = detections.length;
-    if (faceCount === 0) return { faces: [], faceCount };
-
-    const personsWithDescriptors = persons.filter((p) => p.descriptors.length > 0);
-    if (personsWithDescriptors.length === 0) return { faces: [], faceCount };
-
-    const labeled = personsWithDescriptors.map(
-      (p) =>
-        new faceapi.LabeledFaceDescriptors(
-          p.id!,
-          p.descriptors.map((d) => new Float32Array(d))
-        )
-    );
-    const matcher = new faceapi.FaceMatcher(labeled, 0.6);
-
-    const faces: FaceTag[] = [];
-    const seenPersonIds = new Set<string>();
-
-    for (const detection of detections) {
-      const match = matcher.findBestMatch(detection.descriptor);
-      if (match.label !== 'unknown') {
-        const person = personsWithDescriptors.find((p) => p.id === match.label);
-        if (person && !seenPersonIds.has(person.id!)) {
-          seenPersonIds.add(person.id!);
-          faces.push({
-            personId: person.id!,
-            personName: person.name,
-            confidence: parseFloat((1 - match.distance).toFixed(3)),
-          });
-        }
-      }
+  private async limited<T>(fn: () => Promise<T>, urgent: boolean): Promise<T> {
+    if (this.slots > 0) this.slots--;
+    else await new Promise<void>((r) => (urgent ? this.waiters.unshift(r) : this.waiters.push(r)));
+    try {
+      return await fn();
+    } finally {
+      const next = this.waiters.shift();
+      next ? next() : this.slots++;
     }
-
-    return { faces, faceCount };
   }
 
   /**
-   * Detect all faces in a photo with bounding boxes and optional person match.
-   * Used in the swipe UI so users can tag unknown faces inline.
+   * Faces of a photo: from this browser's cache, or analysed now and cached.
+   * `urgent` jumps the queue (the photo on screen beats a background album scan).
    */
-  async detectFacesForTagging(
-    imageUrl: string,
-    persons: Person[]
-  ): Promise<{ faces: FaceBox[]; naturalWidth: number; naturalHeight: number }> {
-    await this.loadModels();
-    const img = await this.loadImage(imageUrl);
-    const detections = await faceapi
-      .detectAllFaces(img, new faceapi.SsdMobilenetv1Options({ minConfidence: 0.5 }))
-      .withFaceLandmarks()
-      .withFaceDescriptors();
-
-    const personsWithDescriptors = persons.filter((p) => p.descriptors.length > 0);
-    let matcher: faceapi.FaceMatcher | null = null;
-    if (personsWithDescriptors.length > 0) {
-      const labeled = personsWithDescriptors.map(
-        (p) =>
-          new faceapi.LabeledFaceDescriptors(
-            p.id!,
-            p.descriptors.map((d) => new Float32Array(d))
-          )
+  scanPhoto(photo: Photo, urgent = false): Promise<FaceScan> {
+    const id = photo.id!;
+    const running = this.inFlight.get(id);
+    if (running) return running;
+    const job = (async () => {
+      const cached = await getScan(id);
+      if (cached) return cached;
+      const result = await this.limited(
+        () => this.call<WorkerScan>({ type: 'scan', url: this.scanSource(photo) }),
+        urgent,
       );
-      matcher = new faceapi.FaceMatcher(labeled, 0.6);
-    }
+      const scan: FaceScan = { ...result, photoId: id, albumId: photo.albumId, v: SCAN_VERSION };
+      await putScan(scan);
+      return scan;
+    })();
+    this.inFlight.set(id, job);
+    job.finally(() => this.inFlight.delete(id)).catch(() => undefined);
+    return job;
+  }
 
-    const faces: FaceBox[] = detections.map((det) => {
-      const box = det.detection.box;
-      let personId: string | null = null;
-      let personName: string | null = null;
-      let confidence = 0;
+  getAlbumScans(albumId: string): Promise<FaceScan[]> {
+    return getAlbumScans(albumId);
+  }
 
-      if (matcher) {
-        const match = matcher.findBestMatch(det.descriptor);
-        if (match.label !== 'unknown') {
-          const person = personsWithDescriptors.find((p) => p.id === match.label);
-          if (person) {
-            personId = person.id!;
-            personName = person.name;
-            confidence = parseFloat((1 - match.distance).toFixed(3));
-          }
+  /** Embedding of the face inside a box the user drew (pixels of the analysed image). */
+  findFaceInBox(photo: Photo, box: Box): Promise<Float32Array | null> {
+    return this.call({ type: 'region', url: this.scanSource(photo), box });
+  }
+
+  cluster(faces: ClusterInput[], threshold = 0.45): Promise<string[][]> {
+    return this.call({ type: 'cluster', faces, threshold });
+  }
+
+  /**
+   * Analyses every photo of the album that this browser has not analysed yet.
+   * Four photos are in flight so downloads overlap with the (serial) analysis.
+   */
+  async scanAlbum(albumId: string, photos: Photo[]): Promise<void> {
+    if (this.progress()?.running) return;
+    const done = new Set((await getAlbumScans(albumId)).map((s) => s.photoId));
+    const queue = photos.filter((p) => p.id && !done.has(p.id));
+    this.stopRequested = false;
+    this.progress.set({ albumId, done: 0, total: queue.length, errors: 0, running: queue.length > 0 });
+    const next = async (): Promise<void> => {
+      while (queue.length && !this.stopRequested) {
+        const photo = queue.shift()!;
+        try {
+          await this.scanPhoto(photo);
+          this.bump('done');
+        } catch {
+          this.bump('errors');
         }
       }
+    };
+    await Promise.all([next(), next(), next(), next()]);
+    this.progress.update((p) => (p ? { ...p, running: false } : p));
+  }
 
+  stopScan() {
+    this.stopRequested = true;
+  }
+
+  private bump(field: 'done' | 'errors') {
+    this.progress.update((p) => (p ? { ...p, done: p.done + 1, errors: p.errors + (field === 'errors' ? 1 : 0) } : p));
+  }
+
+  // ── Matching ───────────────────────────────────────────────────────────────
+
+  private candidates(persons: Person[]) {
+    return persons.filter((p) => p.samples.length).map((p) => ({ id: p.id!, samples: p.samples }));
+  }
+
+  /** Faces of a photo with boxes and the best person match, for tagging by hand. */
+  async detectFacesForTagging(
+    photo: Photo,
+    persons: Person[],
+  ): Promise<{ faces: FaceBox[]; naturalWidth: number; naturalHeight: number }> {
+    const scan = await this.scanPhoto(photo, true);
+    const candidates = this.candidates(persons);
+    const faces = scan.faces.map((f): FaceBox => {
+      const m = bestMatch(f.emb, candidates);
+      const person = m && m.similarity >= SAME_PERSON ? persons.find((p) => p.id === m.id) : undefined;
       return {
-        x: box.x, y: box.y, width: box.width, height: box.height,
-        descriptor: Array.from(det.descriptor),
-        personId, personName, confidence,
+        x: f.box.x,
+        y: f.box.y,
+        width: f.box.w,
+        height: f.box.h,
+        descriptor: f.emb,
+        personId: person?.id ?? null,
+        personName: person?.name ?? null,
+        confidence: person ? m!.similarity : 0,
       };
     });
+    return { faces, naturalWidth: scan.width, naturalHeight: scan.height };
+  }
 
-    return { faces, naturalWidth: img.naturalWidth, naturalHeight: img.naturalHeight };
+  /** Tags a photo should carry: the ones it has plus confident automatic matches. */
+  tagsFor(scan: FaceScan, persons: Person[], existing: FaceTag[] = []): FaceTag[] {
+    const tags = new Map(existing.map((t) => [t.personId, t]));
+    const candidates = this.candidates(persons);
+    for (const f of scan.faces) {
+      const m = bestMatch(f.emb, candidates);
+      if (!m || m.similarity < AUTO_TAG || tags.has(m.id)) continue;
+      const person = persons.find((p) => p.id === m.id)!;
+      tags.set(m.id, { personId: m.id, personName: person.name, confidence: Number(m.similarity.toFixed(3)) });
+    }
+    return [...tags.values()];
+  }
+
+  /**
+   * Re-matches every analysed photo against the people and saves new tags.
+   * Pure maths over cached vectors: seconds, not minutes. Returns photos changed.
+   */
+  async tagAlbum(albumId: string, photos: Photo[], persons: Person[]): Promise<number> {
+    const scans = new Map((await getAlbumScans(albumId)).map((s) => [s.photoId, s]));
+    const updates: { id: string; faces: FaceTag[]; faceCount: number }[] = [];
+    for (const photo of photos) {
+      const scan = scans.get(photo.id!);
+      if (!scan) continue;
+      const faces = this.tagsFor(scan, persons, photo.faces ?? []);
+      const before = new Set((photo.faces ?? []).map((t) => t.personId));
+      const changed =
+        faces.length !== before.size || faces.some((t) => !before.has(t.personId)) || photo.faceCount !== scan.faces.length;
+      if (changed) updates.push({ id: photo.id!, faces, faceCount: scan.faces.length });
+    }
+    if (updates.length) await firstValueFrom(this.photoService.setManyPhotoFaces(updates));
+    return updates.length;
   }
 }
