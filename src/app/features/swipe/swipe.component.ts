@@ -621,12 +621,21 @@ export class SwipeComponent implements OnInit, OnDestroy {
     }
   }
 
+  /** Clicking an unnamed face opens "Quem é?"; clicking it again closes it. */
   onFaceClick(face: SwipeFaceBox) {
-    if (!face.saved) {
+    if (face.saved) return;
+    if (face.pinned) {
+      face.pinned = false;
+      face.hovered = false;
+      face.showSuggestions = false;
+      face.inputFocused = false;
+      this.faceInputFocused = false;
+      (document.activeElement as HTMLElement | null)?.blur();
+    } else {
       face.hovered = true;
       face.pinned = true;
-      this.detectedFaces.update((f) => [...f]);
     }
+    this.detectedFaces.update((f) => [...f]);
   }
 
   get uncertainFaces(): SwipeFaceBox[] {

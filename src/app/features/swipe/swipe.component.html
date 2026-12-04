@@ -116,7 +116,7 @@
                     {{ face.personName }}?
                   </button>
                 } @else {
-                  <div class="face__form">
+                  <div class="face__form" (click)="$event.stopPropagation()">
                     <input
                       class="face__input"
                       type="text"
