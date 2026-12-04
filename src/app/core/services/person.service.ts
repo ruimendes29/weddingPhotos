@@ -101,6 +101,21 @@ export class PersonService {
     );
   }
 
+  /** Drops a sample that was saved for the wrong person (renamed or not a face). */
+  removeSample(personId: string, embedding: Float32Array): Observable<void> {
+    const docRef = doc(this.firestore, 'persons', personId);
+    const encoded = encodeEmbedding(embedding);
+    return from(
+      getDoc(docRef).then((snap) => {
+        const samples: string[] = (snap.data() as any)?.sfaceSamples ?? [];
+        if (samples.includes(encoded)) {
+          return updateDoc(docRef, { sfaceSamples: samples.filter((s) => s !== encoded) });
+        }
+        return undefined;
+      })
+    );
+  }
+
   rename(personId: string, name: string): Observable<void> {
     return from(updateDoc(doc(this.firestore, 'persons', personId), { name }));
   }

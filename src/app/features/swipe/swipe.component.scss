@@ -134,7 +134,6 @@
   &--known {
     border-style: solid;
     border-color: var(--success);
-    cursor: default;
   }
 
   &--unsure {
@@ -223,6 +222,11 @@
   &:disabled {
     opacity: 0.5;
     cursor: default;
+  }
+
+  &--no {
+    background: var(--surface-2);
+    color: var(--ink);
   }
 }
 

@@ -47,6 +47,16 @@
       <div class="stage">
         @if (!album()?.faceRecognitionDisabled) {
           <div class="stage__tools">
+            <button
+              type="button"
+              class="btn btn--sm"
+              [attr.aria-pressed]="!showFaces()"
+              (click)="showFaces.set(!showFaces())"
+              (mousedown)="$event.stopPropagation()"
+              title="Esconder ou mostrar os quadrados das caras"
+            >
+              <app-icon [name]="showFaces() ? 'eye-off' : 'eye'" /> Esconder caras
+            </button>
             @if (uncertainFaces.length > 0) {
               <button type="button" class="btn btn--sm" [disabled]="confirmingAll()" (click)="confirmAllUncertain()" (mousedown)="$event.stopPropagation()">
                 <app-icon name="check" /> Confirmar {{ uncertainFaces.length }} {{ uncertainFaces.length === 1 ? 'cara' : 'caras' }}
@@ -82,7 +92,7 @@
             </div>
           }
 
-          @for (face of detectedFaces(); track $index) {
+          @for (face of showFaces() ? detectedFaces() : []; track $index) {
             <div
               class="face"
               [class.face--known]="face.saved"
@@ -93,15 +103,13 @@
               [style.height.px]="face.cssHeight"
               (mouseenter)="onFaceEnter(face)"
               (mouseleave)="onFaceLeave(face, $event)"
-              (click)="onFaceClick(face)"
+              (click)="onFaceClick(face, $event)"
               (mousedown)="$event.stopPropagation()"
               (touchstart)="$event.stopPropagation()"
             >
               <div
                 class="face__label"
                 [class.face__label--on]="
-                  face.saved ||
-                  (!face.saved && face.confidence > 0 && !!face.personName) ||
                   face.hovered ||
                   face.pinned ||
                   face.inputFocused ||
@@ -109,10 +117,10 @@
                   face.saving
                 "
               >
-                @if (face.saved && face.personName) {
+                @if (!face.pinned && !face.inputFocused && !face.showSuggestions && !face.saving && face.saved && face.personName) {
                   <span class="face__chip face__chip--known">{{ face.personName }}</span>
-                } @else if (!face.saved && face.confidence > 0 && face.personName && !face.hovered && !face.inputFocused && !face.showSuggestions) {
-                  <button type="button" class="face__chip face__chip--unsure" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); onFaceClick(face)">
+                } @else if (!face.pinned && !face.inputFocused && !face.showSuggestions && !face.saving && face.confidence > 0 && face.personName) {
+                  <button type="button" class="face__chip face__chip--unsure" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); onFaceClick(face, $event)">
                     {{ face.personName }}?
                   </button>
                 } @else {
@@ -129,11 +137,12 @@
                       (focus)="faceInputFocused = true; face.inputFocused = true"
                       (blur)="onFaceInputBlur(face)"
                     />
-                    @if (face.inputValue.trim()) {
-                      <button type="button" class="face__ok" aria-label="Guardar nome" [disabled]="face.saving" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); tagFace(face)">
-                        <app-icon name="check" />
-                      </button>
-                    }
+                    <button type="button" class="face__ok" aria-label="Guardar nome" title="Guardar nome" [disabled]="face.saving || !face.inputValue.trim()" (mousedown)="$event.stopPropagation()" (click)="$event.stopPropagation(); tagFace(face)">
+                      <app-icon name="check" />
+                    </button>
+                    <button type="button" class="face__ok face__ok--no" aria-label="Não é uma cara" title="Não é uma cara" [disabled]="face.saving" (mousedown)="$event.preventDefault(); $event.stopPropagation()" (click)="$event.stopPropagation(); notAFace(face)">
+                      <app-icon name="face-off" />
+                    </button>
                     @if (face.showSuggestions && face.suggestions.length > 0) {
                       <div class="face__sugs">
                         @for (s of face.suggestions; track s.id) {

@@ -115,6 +115,16 @@ export class FaceRecognitionService {
     return job;
   }
 
+  /**
+   * Forgets a detection that is not a face, so it never shows or matches again.
+   * shortcut: kept only in this browser's IndexedDB like the scans; move to Firestore if several people tag.
+   */
+  async dropFace(photoId: string, emb: Float32Array): Promise<void> {
+    const scan = await getScan(photoId);
+    if (!scan) return;
+    await putScan({ ...scan, faces: scan.faces.filter((f) => f.emb[0] !== emb[0] || f.emb[1] !== emb[1]) });
+  }
+
   getAlbumScans(albumId: string): Promise<FaceScan[]> {
     return getAlbumScans(albumId);
   }

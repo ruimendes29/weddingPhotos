@@ -63,10 +63,18 @@ export class SwipeComponent implements OnInit, OnDestroy {
   finished = signal(false);
   detectedFaces = signal<SwipeFaceBox[]>([]);
   detectingFaces = signal(false);
+  /** Hides every face box, to look at the photo itself. */
+  showFaces = signal(true);
 
   readonly autoTag = AUTO_TAG;
   faceInputFocused = false;
   private faceCache = new Map<string, SwipeFaceBox[]>();
+  /**
+   * Boxes drawn by hand, per photo. Re-detection rebuilds the list from the scan,
+   * which never has them, so they are merged back in each time.
+   * shortcut: kept only for this visit; store them with the scan if they must survive a reload.
+   */
+  private manualBoxes = new Map<string, SwipeFaceBox[]>();
   private loadingSet = new Set<string>();
   private detectionVersion = 0;
   private photoDimensions = new Map<string, { w: number; h: number }>();
@@ -430,6 +438,7 @@ export class SwipeComponent implements OnInit, OnDestroy {
           b.saved = true;
         }
       });
+      boxes.push(...(this.manualBoxes.get(photo.id) ?? []));
 
       this.faceCache.set(photo.id, boxes);
       if (this.currentPhoto()?.id === photo.id && !this.finished()) {
@@ -498,6 +507,12 @@ export class SwipeComponent implements OnInit, OnDestroy {
   async tagFace(face: SwipeFaceBox, name?: string) {
     const tagName = (name ?? face.inputValue).trim();
     if (!tagName || face.saving) return;
+    // Same name on a green face: nothing to change, just close the field.
+    if (face.saved && face.personName?.toLowerCase() === tagName.toLowerCase()) {
+      this.onFaceClick(face);
+      return;
+    }
+    const previousId = face.saved ? face.personId : null;
 
     face.saving = true;
     face.showSuggestions = false;
@@ -538,6 +553,15 @@ export class SwipeComponent implements OnInit, OnDestroy {
         }
       }
 
+      // Renaming a green face: the old person loses this sample, and the photo
+      // tag when no other face here is that person.
+      const renamedFrom = previousId && previousId !== person!.id ? previousId : null;
+      if (renamedFrom && face.descriptor) {
+        await firstValueFrom(this.personService.removeSample(renamedFrom, face.descriptor));
+      }
+      const dropRenamed =
+        !!renamedFrom && !this.detectedFaces().some((f) => f !== face && f.saved && f.personId === renamedFrom);
+
       const photo = this.currentPhoto();
       if (photo) {
         const existingFaces: FaceTag[] = photo.faces ?? [];
@@ -546,7 +570,10 @@ export class SwipeComponent implements OnInit, OnDestroy {
           personName: person!.name,
           confidence: 1.0,
         };
-        const merged = [...existingFaces.filter((f) => f.personId !== person!.id!), newTag];
+        const merged = [
+          ...existingFaces.filter((f) => f.personId !== person!.id! && !(dropRenamed && f.personId === renamedFrom)),
+          newTag,
+        ];
         const faceCount = this.detectedFaces().length;
         await firstValueFrom(this.photoService.updatePhotoFaces(photo.id!, merged, faceCount));
         this.photos.update((arr) =>
@@ -621,9 +648,8 @@ export class SwipeComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Clicking an unnamed face opens "Quem é?"; clicking it again closes it. */
-  onFaceClick(face: SwipeFaceBox) {
-    if (face.saved) return;
+  /** Clicking a face opens its name field (to name or rename it); clicking it again closes it. */
+  onFaceClick(face: SwipeFaceBox, event?: Event) {
     if (face.pinned) {
       face.pinned = false;
       face.hovered = false;
@@ -634,8 +660,50 @@ export class SwipeComponent implements OnInit, OnDestroy {
     } else {
       face.hovered = true;
       face.pinned = true;
+      if (face.saved) face.inputValue = face.personName ?? '';
+      this.focusFaceInput((event?.currentTarget as HTMLElement | null)?.closest('.face'));
     }
     this.detectedFaces.update((f) => [...f]);
+  }
+
+  /** Focuses (and selects) the name field of a face box once it has rendered. */
+  private focusFaceInput(box: Element | null | undefined) {
+    setTimeout(() => {
+      const input = box?.querySelector<HTMLInputElement>('.face__input');
+      input?.focus();
+      input?.select();
+    });
+  }
+
+  /** "Não é uma cara": the box goes away for good, with any tag or sample it gave. */
+  async notAFace(face: SwipeFaceBox) {
+    const photo = this.currentPhoto();
+    if (!photo?.id || face.saving) return;
+    face.saving = true;
+    this.faceInputFocused = false;
+    try {
+      if (face.descriptor) await this.faceService.dropFace(photo.id, face.descriptor);
+      const rest = this.detectedFaces().filter((f) => f !== face);
+      this.detectedFaces.set(rest);
+      this.faceCache.set(photo.id, rest);
+      this.manualBoxes.set(photo.id, (this.manualBoxes.get(photo.id) ?? []).filter((f) => f !== face));
+
+      const oldId = face.saved ? face.personId : null;
+      if (oldId && face.descriptor) {
+        await firstValueFrom(this.personService.removeSample(oldId, face.descriptor));
+      }
+      const keepOld = !oldId || rest.some((f) => f.saved && f.personId === oldId);
+      const faces = (photo.faces ?? []).filter((f) => keepOld || f.personId !== oldId);
+      await firstValueFrom(this.photoService.updatePhotoFaces(photo.id, faces, rest.length));
+      this.photos.update((arr) =>
+        arr.map((p) => (p.id === photo.id ? { ...p, faces, faceCount: rest.length, facesProcessed: true } : p)),
+      );
+    } catch (err) {
+      console.error('[notAFace] failed:', err);
+      face.saving = false;
+      this.tagError.set('Não foi possível tirar esta cara. Tenta outra vez.');
+      setTimeout(() => this.tagError.set(null), 5000);
+    }
   }
 
   get uncertainFaces(): SwipeFaceBox[] {
@@ -752,7 +820,16 @@ export class SwipeComponent implements OnInit, OnDestroy {
       pinned: true,
       manual: true,
     };
+    const photoId = this.currentPhoto()?.id;
+    if (!photoId) return;
+    this.manualBoxes.set(photoId, [...(this.manualBoxes.get(photoId) ?? []), newFace]);
     this.detectedFaces.update((faces) => [...faces, newFace]);
+    this.faceCache.set(photoId, this.detectedFaces());
     this.drawingMode.set(false);
+    // The new box is the last one in the stack.
+    setTimeout(() => {
+      const boxes = document.querySelectorAll('.card-stack .face');
+      this.focusFaceInput(boxes[boxes.length - 1]);
+    });
   }
 }

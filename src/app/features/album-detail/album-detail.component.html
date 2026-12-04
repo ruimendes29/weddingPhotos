@@ -125,13 +125,10 @@
             @if (selectMode()) {
               <span class="tile__check" aria-hidden="true"><app-icon name="check" /></span>
             }
-            @if (photoCategories(photo).length > 0 || photo.faces?.length) {
+            @if (photoCategories(photo).length > 0) {
               <span class="tile__meta">
                 @for (cat of photoCategories(photo); track cat.id) {
                   <span [title]="cat.label">{{ cat.emoji }}</span>
-                }
-                @for (face of photo.faces; track face.personId) {
-                  <span class="tile__face">{{ face.personName }}</span>
                 }
               </span>
             }
